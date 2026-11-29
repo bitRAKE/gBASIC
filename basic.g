@@ -3035,6 +3035,10 @@ inproc: err	'gBASIC: unclosed SUB or FUNCTION at end of program'
   done:
 end calminstruction
 
+irpv file, ADDONS
+	include file
+end irpv
+
 ; the definitions above only gave the instructions something to bind to:
 ; every value stack starts out empty
 restore QMAIN,QPROC,EC,ET,EV,OPS,OPP,ARGC,TSTK,BLK,FSTK,NMSTK,TYSTK

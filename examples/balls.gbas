@@ -1,0 +1,41 @@
+; bouncing balls: vulkan, opengl, dx12 or webgl
+CONST W = 800, H = 500, N = 60
+DIM x(N), y(N), vx(N), vy(N), r(N), hue(N)
+SCREEN W, H, "gBASIC balls"
+FOR i = 0 TO N
+	r(i) = 6 + RND * 22
+	x(i) = r(i) + RND * (W - 2 * r(i)) : y(i) = r(i) + RND * (H - 2 * r(i))
+	vx(i) = RND * 6 - 3 : vy(i) = RND * 6 - 3 : hue(i) = RND * 6.2832
+NEXT
+t = TIMER : frames = 0
+DO
+	CLS 0.05, 0.06, 0.1
+	COLOR 1, 1, 1, 0.06
+	FOR i = 0 TO W STEP 40 : LINE i, 0, i, H : NEXT
+	FOR i = 0 TO H STEP 40 : LINE 0, i, W, i : NEXT
+	FOR i = 0 TO N
+		vy(i) = vy(i) + 0.06
+		x(i) = x(i) + vx(i) : y(i) = y(i) + vy(i)
+		IF x(i) < r(i) THEN x(i) = r(i) : vx(i) = -vx(i)
+		IF x(i) > W - r(i) THEN x(i) = W - r(i) : vx(i) = -vx(i)
+		IF y(i) > H - r(i) THEN y(i) = H - r(i) : vy(i) = -vy(i) * 0.96 : IF ABS(vy(i)) < 1 THEN vy(i) = -5 - RND * 4
+		IF MOUSEB THEN push i
+		COLOR 0.5 + 0.5 * COS(hue(i)), 0.5 + 0.5 * COS(hue(i) - 2.1), 0.5 + 0.5 * COS(hue(i) + 2.1), 0.85
+		DISC x(i), y(i), r(i)
+		COLOR 1, 1, 1, 0.8 : CIRCLE x(i), y(i), r(i) - 1, 1.5
+		COLOR 1, 1, 1, 0.5 : DISC x(i) - r(i) / 3, y(i) - r(i) / 3, r(i) / 6
+	NEXT
+	COLOR 1, 1, 1, 0.7
+	LINE MOUSEX - 8, MOUSEY, MOUSEX + 8, MOUSEY, 1.5
+	LINE MOUSEX, MOUSEY - 8, MOUSEX, MOUSEY + 8, 1.5
+	FLIP
+	frames = frames + 1
+LOOP UNTIL CLOSED OR KEY(27)
+PRINT GPU$, ": ", INT(frames / (TIMER - t) + 0.5), " frames per second"
+
+; a pressed button attracts
+SUB push(i)
+	dx = MOUSEX - x(i) : dy = MOUSEY - y(i)
+	d = SQR(dx * dx + dy * dy) + 20
+	vx(i) = vx(i) + dx / d * 0.5 : vy(i) = vy(i) + dy / d * 0.5
+END SUB

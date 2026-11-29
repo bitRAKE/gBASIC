@@ -15,6 +15,10 @@ namespace BASIC
 define TARGETS
 restore TARGETS
 
+; stack of add-ons: files with their language part, included at the end of basic.g
+define ADDONS
+restore ADDONS
+
 ; sizes of the program database
 ?NSYM = 0
 ?NKON = 0

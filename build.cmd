@@ -2,6 +2,7 @@
 rem build.cmd program.gbas [target ...]
 rem	targets: x64 (default), x86, c, wasm, ir -- the first one is the output file,
 rem	further ones are written next to it (program.ir, program.c, ...)
+rem	graphics: name the back-end after its target: x64 vulkan^|opengl^|dx12, wasm webgl
 rem	FASM2 = directory of fasm2, not needed when fasm2 is on the PATH
 setlocal
 rem the full name: started by a quoted bare name, fasm2.cmd does not find itself
@@ -19,9 +20,11 @@ if "%T%"=="x64" set EXT=exe
 if "%T%"=="x86" set EXT=exe
 set OPT=
 :more
-if not exist "%~dp0basic-%T%.g" echo no target "%T%" & exit /b 1
+set INC=%~dp0basic-%T%.g
+if not exist "%INC%" set INC=%~dp0gfx\%T%.g
+if not exist "%INC%" echo no target "%T%" & exit /b 1
 rem full paths: the current directory is searched before INCLUDE
-set OPT=%OPT% -i "include '%~dp0basic-%T%.g'"
+set OPT=%OPT% -i "include '%INC%'"
 shift /2
 set T=%~2
 if not "%T%"=="" goto more

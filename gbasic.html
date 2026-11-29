@@ -4,21 +4,28 @@
 <title>gBASIC runner</title>
 <style>
 	body { font: 15px system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem }
-	pre { background: #111; color: #ddd; padding: 1rem; min-height: 12rem; white-space: pre-wrap; font: 14px Consolas, monospace }
+	pre { background: #111; color: #ddd; padding: 1rem; min-height: 6rem; white-space: pre-wrap; font: 14px Consolas, monospace }
+	canvas { display: block; max-width: 100%; image-rendering: pixelated }
 </style>
 <h1>gBASIC runner</h1>
 <p>Choose a module made with <code>basic-wasm.g</code>: <input type="file" id="file" accept=".wasm"></p>
+<div id="stage"></div>
 <pre id="out"></pre>
 <script src="gbasic.js"></script>
+<script src="gfx/gfx.js"></script>
 <script>
-	const out = document.getElementById("out");
+	const out = document.getElementById("out"), stage = document.getElementById("stage");
 	document.getElementById("file").onchange = async e => {
-		out.textContent = "";
 		const text = [];
+		const canvas = document.createElement("canvas");
+		canvas.width = canvas.height = 0;
+		stage.replaceChildren(canvas);
+		out.textContent = "";
 		try {
 			const code = await runBasic(await e.target.files[0].arrayBuffer(), {
-				write: s => text.push(s),
+				write: s => { text.push(s); out.textContent = text.join(""); },
 				readLine: () => prompt(text.join("").slice(-200)),
+				addons: [gfxWebGL(canvas)],
 			});
 			if (code) text.push("(exit code " + code + ")");
 		} catch (err) { text.push(String(err)); }

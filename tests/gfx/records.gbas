@@ -1,0 +1,6 @@
+SCREEN 256, 200
+FOR y% = 0 TO 199 : FOR x% = 0 TO 249
+COLOR (x% MOD 256) / 255, (y% MOD 256) / 255, 0.2 : PSET x%, y%
+NEXT : NEXT
+e% = 0 : FOR y% = 0 TO 199 STEP 7 : FOR x% = 0 TO 249 STEP 5 : IF POINT(x%, y%) <> x% * 65536 + y% * 256 + 51 THEN e% = e% + 1
+NEXT : NEXT : PRINT GPU$, " errors ", e%, " ", POINT(255, 199)

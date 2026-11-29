@@ -231,10 +231,15 @@ namespace BASIC
 			def x,error, i, none
 		end macro
 
+		; an add-on appends its table here and redefines this, calling the previous one
+		macro all_tables def
+			BASIC.operations def
+			BASIC.wasm.helpers def
+		end macro
+
 		calminstruction all_imports
 			compute NIMP, 0
-			gbasm	BASIC.operations each_import
-			gbasm	helpers each_import
+			gbasm	all_tables each_import
 		end calminstruction
 
 		; index of every import, in the same order

@@ -29,8 +29,17 @@ macro native.unframe
 	retn
 end macro
 
-; api Function, arguments -- each a machine word register, a number or "addr address"
+; api Function, arguments -- each a machine word register, a number, [memory] or "addr address"
+; acall [pointer], arguments -- the same through any pointer (x64)
 macro native.api func*, args&
+	match any, args
+		native.acall [imp.func], args
+	else
+		call	[imp.func]
+	end match
+end macro
+
+macro native.acall target*, args&
 	if BITS = 64
 		match any, args
 			iterate arg, args
@@ -82,7 +91,7 @@ macro native.api func*, args&
 			end iterate
 		end match
 	end if
-	call	[imp.func]
+	call	target
 end macro
 
 macro native.program_start
@@ -107,10 +116,16 @@ macro native.program_start
  end namespace
 end macro
 
+; do symbol, file, functions -- an add-on redefines this and calls the previous one
+macro native.libraries do
+	do KERNEL32, 'KERNEL32.DLL', GetStdHandle,WriteFile,ReadFile,ExitProcess,GetTickCount,SetConsoleOutputCP,WideCharToMultiByte,MultiByteToWideChar
+	do OLEAUT32, 'OLEAUT32.DLL', SysAllocStringLen,SysFreeString,VarBstrCat,VarBstrFromR8,VarBstrFromI4,VarR8FromStr
+end macro
+
 macro native.imports
  namespace BASIC.native
 	section '.idata' import data readable
-	macro thunks lib, names&
+	macro thunks lib, file, names&
 		local any
 		any = 0
 		iterate n, names
@@ -122,7 +137,7 @@ macro native.imports
 			dd 0,0,0,RVA imp.lib.name,RVA imp.lib.table
 		end if
 	end macro
-	macro tables lib, names&
+	macro tables lib, file, names&
 		local any
 		any = 0
 		iterate n, names
@@ -149,14 +164,12 @@ macro native.imports
 					imp.lib.n db 0,0,`n,0
 				end if
 			end iterate
-			imp.lib.name db `lib,'.DLL',0
+			imp.lib.name db file,0
 		end if
 	end macro
-	thunks KERNEL32, GetStdHandle,WriteFile,ReadFile,ExitProcess,GetTickCount,SetConsoleOutputCP,WideCharToMultiByte,MultiByteToWideChar
-	thunks OLEAUT32, SysAllocStringLen,SysFreeString,VarBstrCat,VarBstrFromR8,VarBstrFromI4,VarR8FromStr
+	libraries thunks
 	dd 0,0,0,0,0
-	tables KERNEL32, GetStdHandle,WriteFile,ReadFile,ExitProcess,GetTickCount,SetConsoleOutputCP,WideCharToMultiByte,MultiByteToWideChar
-	tables OLEAUT32, SysAllocStringLen,SysFreeString,VarBstrCat,VarBstrFromR8,VarBstrFromI4,VarR8FromStr
+	libraries tables
  end namespace
 end macro
 
@@ -208,6 +221,7 @@ macro native.runtime
 		call	run.print_l
 		call	run.newline
 		call	run.flush
+		addon_fatal
 		api	ExitProcess, 1
 		align 4
 		dd 2*15
@@ -221,6 +235,7 @@ macro native.runtime
 	run.finish:
 		frame
 		call	run.flush
+		addon_exit
 		api	ExitProcess, 0
 
 	; ---- output

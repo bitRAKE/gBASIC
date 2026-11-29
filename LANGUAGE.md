@@ -101,6 +101,10 @@ and the exit code is 1.
 - The last printed digit of transcendental functions can differ, as their implementations do.
 - A NaN, reachable only through infinities, compares equal to everything on x86 and x64.
 
+## Add-ons
+
+Graphics for Vulkan, OpenGL, Direct3D 12 and WebGL: [gfx/GRAPHICS.md](gfx/GRAPHICS.md).
+
 ## Not there yet
 
 Files, string arrays as parameters, arrays by reference, user-defined types, local arrays, `ON ERROR`, `PRINT USING`.

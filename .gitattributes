@@ -14,3 +14,7 @@
 *.obj	binary
 *.lib	binary
 *.res	binary
+
+# compiled shaders
+*.spv	binary
+*.dxil	binary

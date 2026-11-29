@@ -987,15 +987,27 @@ end calminstruction
 
 ; ---- module frame and data ------------------------------------------------------------------
 
+; what an add-on adds to the program: it redefines these, each calls the previous one
+macro addon_code
+end macro
+macro addon_data
+end macro
+macro addon_exit
+end macro
+macro addon_fatal
+end macro
+
 calminstruction begin
 	gbasm	program_start
 end calminstruction
 
 calminstruction finish
 	gbasm	runtime
+	gbasm	addon_code
 	call	constants
 	gbasm	section '.data' data readable writeable
 	call	variables
+	gbasm	addon_data
 	gbasm	imports
 end calminstruction
 

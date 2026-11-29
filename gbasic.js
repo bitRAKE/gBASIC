@@ -1,5 +1,7 @@
 // gbasic.js -- host of the WebAssembly projection
-//	runBasic(bytes, { write(text), readLine() -> string or null }) -> exit code
+//	runBasic(bytes, { write(text), readLine() -> string or null, addons }) -> exit code
+//	an add-on is a function(host) -> { imports, suspending }, see gfx/gfx.js; functions
+//	listed as suspending return promises, for which the program waits
 "use strict";
 
 async function runBasic(bytes, io) {
@@ -119,13 +121,24 @@ async function runBasic(bytes, io) {
 		le: (a, b) => a <= b, gt: (a, b) => a > b, ge: (a, b) => a >= b }))
 		g["s_" + op] = (a, b) => { const x = take(a), y = take(b); return truth(f(x, y)); };
 
+	let waits = false;
+	for (const addon of io.addons || []) {
+		const { imports, suspending = [] } = addon({ make, take, fail, illegal });
+		Object.assign(g, imports);
+		for (const name of suspending) {
+			if (WebAssembly.Suspending) { g[name] = new WebAssembly.Suspending(imports[name]); waits = true; }
+			else g[name] = () => fail("this needs a browser with JavaScript Promise Integration");
+		}
+	}
+
 	// the module imports the whole table; operations it encodes itself are never called
 	const module = await WebAssembly.compile(bytes);
 	for (const i of WebAssembly.Module.imports(module))
 		if (!g[i.name]) g[i.name] = () => { throw new Error("gbasic.js: no " + i.name); };
 	const instance = await WebAssembly.instantiate(module, { g });
 	memory = instance.exports.memory;
-	try { instance.exports.main(); } catch (e) {
+	const main = waits ? WebAssembly.promising(instance.exports.main) : instance.exports.main;
+	try { await main(); } catch (e) {
 		if (e instanceof Stop) return e.code;
 		throw e;
 	}

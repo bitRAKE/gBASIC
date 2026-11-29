@@ -18,7 +18,7 @@ for f in glob.glob(os.path.join(sys.argv[1], "**", "*.inc"), recursive=True):
 assert {"word", "dword", "asm", "initsym"} <= cmds, "fasm2 includes not found in " + sys.argv[1]
 
 bad, own, purged = [], set(), set()
-for f in sorted(glob.glob(os.path.join(here, "*.g"))):
+for f in sorted(glob.glob(os.path.join(here, "*.g")) + glob.glob(os.path.join(here, "gfx", "*.g"))):
     inside = False
     for n, l in enumerate(open(f, encoding="utf-8").read().split("\n"), 1):
         t = l.split(";")[0]

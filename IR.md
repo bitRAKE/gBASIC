@@ -67,6 +67,18 @@ Complete before the first operation is replayed.
    ones; special cases simply redefine some of them afterwards (see `basic-wasm.g`).
 3. `define TARGETS yournamespace`.
 
+## Writing an add-on
+
+An add-on brings statements, functions and IR operations of its own; `gfx/` is one. It consists of
+
+1. a table of operations in the form of `BASIC.operations`, with a class letter of its own (`g`), and
+   `define ADDONS 'path'` naming
+2. the language part, which `basic.g` includes at its end, in namespace `BASIC`, when everything it needs is defined:
+   `define fn.NAME? arguments : result : operation` and `calminstruction stmt.NAME?`;
+3. for each target an implementation, included after the target. Native: define the operations, and redefine the macros
+   `addon_code`, `addon_data`, `addon_exit`, `addon_fatal` and `libraries`, calling the previous one. Wasm: number the
+   table, declare its operations as imported, extend `all_tables`; the functions come with `addons` of `runBasic`.
+
 ## How the targets use the stack
 
 - **native**: the top operand is in `EAX`, `ST0` or the flags, and one more above it is *lazy* (constant or variable not
