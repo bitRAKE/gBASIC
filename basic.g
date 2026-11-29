@@ -413,8 +413,45 @@ calminstruction mat
   done: call	pushA
 end calminstruction
 
+; AV (a float) -> AV rounded to a double
+; The assembler computes with 128 bits. That is more than 2*53+2, so for + - * / one
+; rounding at the end gives exactly the result of double arithmetic. FOK = 0 outside the
+; range of normal numbers, where the program has to do the operation itself.
+?FOK = 0
+calminstruction round53
+	local	v, e, n, m, t, r, s
+	compute FOK, 1
+	check	AV = 0
+	jyes	done
+	compute s, 1
+	compute v, AV
+	check	v < 0
+	jno	pos
+	compute s, -1
+	compute v, -v
+   pos: compute e, bsr v
+	compute n, 52 - e
+	check	e < -1022
+	jno	scale
+	compute n, 1074
+	compute FOK, 0
+ scale: compute m, v shl n
+	compute t, trunc m
+	compute r, m - t
+	check	r > 0.5 | (r = 0.5 & t and 1)
+	jno	down
+	compute t, t+1
+  down: check	e > 1023 | (e = 1023 & t = 1 shl 53)
+	jyes	big
+	compute AV, ((float t) shl (-n)) * s
+	exit
+   big: compute FOK, 0
+  done:
+end calminstruction
+
 define WANT
 calminstruction conv			; top operand -> type WANT
+	local	t, r
 	call	popA
 	match	=s, AT
 	jyes	isstr
@@ -426,7 +463,21 @@ calminstruction conv			; top operand -> type WANT
 	jyes	done
 	check	AC
 	jno	f2i
-	call	pushA
+	; round to even; a value out of range is left to the program, which reports it
+	compute t, trunc AV
+	compute r, AV - t
+	check	r > 0.5 | (r = 0.5 & t and 1)
+	jno	low
+	compute t, t+1
+   low: check	r < -0.5 | (r = -0.5 & t and 1)
+	jno	range
+	compute t, t-1
+ range: check	t >= -80000000h & t <= 7FFFFFFFh
+	jno	late
+	compute AV, t
+	arrange AT, =i
+	jump	done
+  late: call	pushA
 	call	mat
 	call	popA
    f2i: arrange AV, AV | =x.=f2i
@@ -490,7 +541,7 @@ calminstruction unary
 end calminstruction
 
 calminstruction binary
-	local	t
+	local	t, x
 	match	=div, OPR
 	jyes	float
 	match	=pow, OPR
@@ -527,12 +578,38 @@ calminstruction binary
    str: arrange WANT, =s
     op: call	popB
 	call	popA
-	; integer constants fold; float ones do not: assembly-time precision is higher
-	; than a double and A*3 = 0.1*3 has to agree with the same sum done at run time
+	; a constant result is what the program would have computed: integers wrap to 32
+	; bits, floats are rounded to doubles after every step
 	check	AC & BC
 	jno	code
 	match	=i, WANT
 	jyes	fold
+	match	=f, WANT
+	jno	code
+	match	=pow, OPR
+	jyes	code
+	compute x, AV
+	match	=add, OPR
+	jyes	x_add
+	match	=sub, OPR
+	jyes	x_sub
+	match	=mul, OPR
+	jyes	x_mul
+	match	=div, OPR
+	jno	fold
+	check	BV = 0
+	jyes	zero
+	compute AV, AV / BV
+	jump	x_end
+ x_add: compute AV, AV + BV
+	jump	x_end
+ x_sub: compute AV, AV - BV
+	jump	x_end
+ x_mul: compute AV, AV * BV
+ x_end: call	round53
+	check	FOK
+	jyes	done
+	compute AV, x
   code: call	pushA
 	call	mat
 	call	pushB
@@ -601,7 +678,8 @@ calminstruction binary
  f_le:	check	AV <= BV
 	jump	truth
  f_gt:	check	AV > BV
- truth: compute AV, 0
+ truth: arrange AT, =i
+	compute AV, 0
 	jno	done
 	compute AV, -1
 	jump	done
@@ -954,7 +1032,14 @@ number: compute AC, 1
 	arrange AT, =i
 	jump	have
    big: compute AV, float AV
-  have: call	pushA
+	arrange AT, =f
+  have: match	=f, AT
+	jno	exact
+	call	round53
+	check	AV > -1 shl 1024 & AV < 1 shl 1024
+	jyes	exact
+	gboops	'gBASIC: number is too large'
+ exact: call	pushA
 	call	next
 	jump	operator
 
@@ -1490,7 +1575,7 @@ calminstruction stmt.CONST?
     no: gboops	'gBASIC: name expected after CONST'
    dup: gboops	'gBASIC: CONST is already defined'
 notconst:
-	gboops	'gBASIC: CONST needs an integer expression or a literal'
+	gboops	'gBASIC: CONST needs a constant expression'
   done:
 end calminstruction
 

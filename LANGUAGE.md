@@ -28,8 +28,8 @@ is range checked. Truth is -1 / 0.
 `OR XOR` · `AND` · `NOT` · `= <> < <= > >=` · `+ -` · `MOD` · `\` · `* /` · unary `-` · `** ^`
 
 `/` and `**` are always floating point; `\ MOD AND OR XOR NOT` work on integers. `+` joins strings, and strings
-compare by character code. Integer constants fold; floating point ones do not, because the assembler is more
-precise than the program would be.
+compare by character code. Constant expressions are evaluated by the assembler, except `**`, with the result the
+program would get: integers wrap to 32 bits, and floating point values are rounded to a double after every step.
 
 ## Statements
 

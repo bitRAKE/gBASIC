@@ -845,10 +845,20 @@ macro native.runtime
 		retn
 	endr
 
+	; the precision control does not reach the transcendental instructions: without this
+	; X = SIN(1) : X = SIN(1) compares 53 bits with 64
+	routine double
+		sub	wsp,8
+		fstp	qword [wsp]
+		fld	qword [wsp]
+		add	wsp,8
+		retn
+	endr
+
 	routine atn
 		fld1
 		fpatan
-		retn
+		jmp	run.double
 	endr
 
 	routine sqr
@@ -868,7 +878,7 @@ macro native.runtime
 		fldln2
 		fxch
 		fyl2x
-		retn
+		jmp	run.double
 	endr
 
 	iterate <name,op>, sin,fsin, cos,fcos
@@ -877,7 +887,7 @@ macro native.runtime
 			fnstsw	ax
 			test	ah,4		; C2: |x| >= 2^63
 			jnz	run.err_illegal
-			retn
+			jmp	run.double
 		endr
 	end iterate
 
@@ -887,7 +897,7 @@ macro native.runtime
 		test	ah,4
 		jnz	run.err_illegal
 		fstp	st0
-		retn
+		jmp	run.double
 	endr
 
 	routine exp
@@ -896,7 +906,7 @@ macro native.runtime
 		fmulp	st1,st0
 		call	run.exp2
 		fldcw	[run.cw53]
-		retn
+		jmp	run.double
 	endr
 
 	routine exp2			; 2^ST0, |fraction| <= 1/2
@@ -963,7 +973,7 @@ macro native.runtime
 		fyl2x			; ST1 * log2(ST0)
 		call	run.exp2
 		fldcw	[run.cw53]
-		retn
+		jmp	run.double
 	.zero:	fstp	st0
 		ftst
 		fnstsw	ax

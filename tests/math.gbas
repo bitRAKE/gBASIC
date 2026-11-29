@@ -17,3 +17,5 @@ NEXT
 PRINT lo >= 0, lo < 0.05, hi > 0.95, hi < 1
 PRINT 100, " ", 1e2, " ", 5 / 1, " ", 123456.789, " ", 1e-4
 t = TIMER : PRINT t >= 0
+x = 0.7 : a = SIN(x) : b = EXP(x) : c = LOG(x) : d = ATN(x) : e = x ** 1.7 : f = TAN(x) : g = SQR(x)
+PRINT a = SIN(x), b = EXP(x), c = LOG(x), d = ATN(x), e = x ** 1.7, f = TAN(x), g = SQR(x)
