@@ -1,0 +1,16 @@
+; strings
+a$ = "Hello" : b$ = "World"
+PRINT a$ + ", " + b$ + "!", " ", LEN(a$), " ", LEN("")
+PRINT LEFT$(a$, 2), "|", RIGHT$(a$, 3), "|", MID$(a$, 2, 3), "|", MID$(a$, 3), "|", LEFT$(a$, 99), "|", MID$(a$, 9), "|", RIGHT$(a$, 99), "|", LEFT$(a$, 0), "|"
+PRINT ASC("A"), " ", CHR$(66), " ", UCASE$(a$), " ", LCASE$(b$), " ", INSTR(a$, "lo"), " ", INSTR(a$, "z"), " ", INSTR(a$, "")
+PRINT STR$(42) + STR$(-1.5) + STR$(1 / 4), " ", VAL("12.5") + 1, " ", VAL("  -3e2xyz"), " ", VAL("abc"), " ", VAL("7 up"), " ", VAL(".5"), " ", VAL("")
+PRINT a$ = "Hello", a$ < b$, a$ > b$, a$ <> b$, a$ <= "Hello", "a" < "ab", "" < "a", "B" < "a"
+c$ = a$ : c$ = c$ + c$ : PRINT c$, " ", a$
+c$ = LEFT$(c$, 3) + MID$(c$, 4, 1) : PRINT c$
+d$ = "" : FOR i = 1 TO 5 : d$ = d$ + CHR$(64 + i) : NEXT : PRINT d$
+SWAP a$, b$ : PRINT a$, " ", b$
+r$ = "" : FOR i = LEN(d$) TO 1 STEP -1 : r$ = r$ + MID$(d$, i, 1) : NEXT : PRINT r$
+IF d$ = "ABCDE" AND LEN(d$) = 5 THEN PRINT "both"
+PRINT "quote "" and 'single'", ' and "other" '
+e$ = "" : PRINT "[", e$, "]", LEN(e$), " ", undefined$ + "x"
+PRINT (a$ + b$) + (c$ + (d$ + e$))

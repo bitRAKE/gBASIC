@@ -1,0 +1,7 @@
+; input, one line per variable
+INPUT "name? ", n$
+INPUT a, b%
+PRINT "hi ", n$, " ", a + 1, " ", b%
+DIM v(2), w$(1)
+INPUT v(1), w$(0)
+PRINT v(1) * 2, "|", w$(0), "|"

@@ -1,0 +1,46 @@
+; the less common statements
+DEFINT
+k = 7 : PRINT k / 2, " ", k \ 2 : k = 2.5 : PRINT k
+DEFDBL
+m = 2.5 : PRINT m
+DIM d AS INTEGER, e$, f AS STRING, g(2) AS INTEGER, h(1, 1) AS STRING
+d = 3.7 : f = "text" : g(1) = 9.5 : h(1, 0) = "cell"
+PRINT d, " ", f, " ", g(1), " ", h(1, 0), "|", h(0, 1), "|"
+IF d = 4 GOTO skip
+PRINT "BAD"
+skip: IF d = 4 THEN
+	PRINT "block ", \
+		"continued"
+ENDIF
+n = 0
+WHILE n < 2 : n = n + 1 : END WHILE
+DO
+	FOR i = 1 TO 5
+		IF i = 3 THEN EXIT DO
+		FOR j = 1 TO 5
+			IF j = 2 THEN CONTINUE FOR
+			IF j = 4 THEN EXIT FOR
+			PRINT i, j, " ",
+		NEXT
+	NEXT
+LOOP
+PRINT "n=", n
+RESTORE 500 : READ a$, b : PRINT a$, b
+READ c% : PRINT c%
+print UCase$("case "), LEN(A$) : Goto Last
+PRINT "BAD"
+400 DATA "wrong", 0
+500 DATA "five", -5, 2.5
+last:
+x = 3 : IF x THEN PRINT "nonzero" : IF x - 3 THEN PRINT "BAD" ELSE PRINT "zero"
+SELECT CASE x * 2
+CASE IS < 0, 7 : PRINT "BAD"
+CASE 5 TO 5.5, 6 : PRINT "six" : PRINT "still six"
+CASE ELSE : PRINT "BAD"
+END SELECT
+PRINT 1, : PRINT 2, : PRINT
+FOR i% = 3 TO 1 STEP -2 : PRINT i%, " ", : NEXT : PRINT i%
+a% = 2147483647 : a% = a% + 1 : PRINT a%, " ", -a%, " ", ABS(a%), " ", a% \ -1, " ", a% MOD -1
+r = 5 : SWAP r, x : PRINT r, " ", x
+STOP
+PRINT "BAD"

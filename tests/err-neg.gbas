@@ -1,0 +1,3 @@
+PRINT "start"
+DIM a(3) : i = -1 : PRINT a(i)
+PRINT "BAD"

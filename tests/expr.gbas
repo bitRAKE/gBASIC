@@ -1,0 +1,23 @@
+; operators, precedence, types, conversions
+PRINT 1 + 2 * 3, " ", (1 + 2) * 3, " ", 2 ** 10, " ", -2 ** 2, " ", 2 ** -1
+PRINT 7 \ 2, " ", -7 \ 2, " ", 7 MOD 3, " ", -7 MOD 3, " ", 7 / 2
+a% = 7 : b% = -2
+PRINT a% + b%, " ", a% - b%, " ", a% * b%, " ", a% \ b%, " ", a% MOD b%, " ", a% / b%
+x = 1.5 : y = 0.25
+PRINT x + y, " ", x - y, " ", x * y, " ", x / y, " ", -x, " ", y - x, " ", y / x * 6
+PRINT a% + x, " ", x - a%, " ", 10 - a% * x
+PRINT a% < b%, a% <= b%, a% > b%, a% >= b%, a% = b%, a% <> b%
+PRINT x < y, x <= y, x > y, x >= y, x = y, x <> y
+PRINT a% < 7, a% <= 7, a% > 7, a% >= 7, a% = 7, a% <> 7
+PRINT x < 1.5, x <= 1.5, x > 1.5, x >= 1.5, x = 1.5, x <> 1.5
+PRINT 12 AND 10, " ", 12 OR 3, " ", 12 XOR 10, " ", NOT 0, " ", NOT a%
+PRINT a% > 0 AND b% < 0, " ", NOT (a% > 0), " ", NOT a% = 7, " ", a% = 7 OR x = 9
+PRINT $FF, " ", 0FFh, " ", 1010b, " ", $FFFFFFFF, " ", 2147483647 + 1
+c% = 2.5 : d% = 3.5 : e% = -2.5 : f% = 2.6
+PRINT c%, " ", d%, " ", e%, " ", f%, " ", CINT(7.4), " ", CDBL(a%) / 2
+PRINT 0.1 + 0.2, " ", 1 / 3, " ", 1e10, " ", 123456789.125
+IF x = 1.5 THEN PRINT "eq"
+IF NOT x = 1.5 THEN PRINT "BAD" ELSE PRINT "not-eq ok"
+g = 0.1 : IF g * 3 = 0.1 * 3 THEN PRINT "consistent"
+PRINT (a% + 1) * ((b% - 1) * (a% - (b% + (a% * (2 - b%)))))
+PRINT x + (x + (x + (x + (x + (x + (x + (x + (x + (x + y)))))))))

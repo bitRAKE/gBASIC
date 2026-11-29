@@ -1,0 +1,3 @@
+PRINT "start"
+DATA "s" : READ x
+PRINT "BAD"

@@ -1,0 +1,3 @@
+PRINT "start"
+PRINT MID$("abc", 0)
+PRINT "BAD"

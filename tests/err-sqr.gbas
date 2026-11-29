@@ -1,0 +1,3 @@
+PRINT "start"
+PRINT SQR(-1)
+PRINT "BAD"

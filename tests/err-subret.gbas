@@ -1,0 +1,6 @@
+PRINT "start"
+CALL f : END
+SUB f
+RETURN
+END SUB
+PRINT "BAD"

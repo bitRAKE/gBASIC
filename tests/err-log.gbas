@@ -1,0 +1,3 @@
+PRINT "start"
+PRINT LOG(0)
+PRINT "BAD"

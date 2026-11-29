@@ -1,0 +1,3 @@
+PRINT "start"
+x = 1e300 : PRINT x * x
+PRINT "BAD"

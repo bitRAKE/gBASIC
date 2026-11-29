@@ -1,0 +1,19 @@
+; functions
+PRINT ABS(-3), " ", ABS(2.5), " ", ABS(-2.5), " ", SGN(-4), SGN(0), SGN(9), " ", SGN(-0.5), SGN(0.0), SGN(2.5)
+PRINT INT(2.7), " ", INT(-2.3), " ", FIX(2.7), " ", FIX(-2.7), " ", INT(5), " ", INT(-3.0)
+PRINT SQR(2), " ", SQR(144), " ", EXP(0), " ", EXP(1), " ", LOG(1), " ", LOG(10)
+PRINT SIN(0), " ", SIN(1), " ", COS(0), " ", COS(1), " ", TAN(1), " ", ATN(1) * 4, " ", ATN(-1)
+PRINT EXP(LOG(7)), " ", EXP(-1), " ", 2 ** 0.5, " ", 9 ** 0.5, " ", 3 ** 5, " ", (-2) ** 3, " ", (-2) ** 2, " ", 10 ** -2, " ", 0 ** 0, " ", 0 ** 3
+x = 2 : PRINT x ^ 3, " ", -x ^ 2, " ", x ** 0.5 ** 2
+RANDOMIZE 1
+a = RND : b = RND() : PRINT a, " ", b, " ", INT(RND * 100)
+RANDOMIZE 1 : PRINT a = RND
+lo = 1 : hi = 0
+FOR i = 1 TO 1000
+	r = RND
+	IF r < lo THEN lo = r
+	IF r > hi THEN hi = r
+NEXT
+PRINT lo >= 0, lo < 0.05, hi > 0.95, hi < 1
+PRINT 100, " ", 1e2, " ", 5 / 1, " ", 123456.789, " ", 1e-4
+t = TIMER : PRINT t >= 0

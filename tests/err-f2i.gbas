@@ -1,0 +1,3 @@
+PRINT "start"
+a% = 1e10
+PRINT "BAD"

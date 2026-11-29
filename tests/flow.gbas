@@ -1,0 +1,86 @@
+; control flow
+FOR i = 1 TO 3 : PRINT i, " ", : NEXT : PRINT
+FOR i = 3 TO 1 STEP -1 : PRINT i, " ", : NEXT i : PRINT
+FOR x = 0 TO 1 STEP 0.25 : PRINT x, " ", : NEXT : PRINT
+s = -2 : FOR k% = 6 TO 1 STEP s : PRINT k%, " ", : NEXT : PRINT
+FOR i = 5 TO 1 : PRINT "BAD" : NEXT
+FOR i = 1 TO 2 : FOR j = 1 TO 2 : PRINT i, j, " ", : NEXT j, i : PRINT
+FOR i = 1 TO 10
+	IF i = 3 THEN CONTINUE FOR
+	IF i = 6 THEN EXIT FOR
+	PRINT i, " ",
+NEXT
+PRINT
+n = 0
+WHILE n < 3
+	n = n + 1
+	IF n = 2 THEN CONTINUE WHILE
+	PRINT n, " ",
+WEND
+PRINT
+n = 0
+DO
+	n = n + 1
+	IF n = 2 THEN CONTINUE DO
+	IF n = 5 THEN EXIT DO
+	PRINT n, " ",
+LOOP
+PRINT
+DO WHILE n > 3 : n = n - 1 : PRINT n, " ", : LOOP
+DO UNTIL n = 0 : n = n - 1 : PRINT n, " ", : LOOP
+DO : n = n + 1 : LOOP WHILE n < 5
+DO : n = n + 1 : LOOP UNTIL n >= 9
+PRINT n
+FOR i = 0 TO 12
+	SELECT CASE i
+	CASE 0 : PRINT "zero ",
+	CASE 1, 3 : PRINT "odd ",
+	CASE 4 TO 6 : PRINT "mid ",
+	CASE IS > 10 : PRINT "big ",
+	CASE ELSE : PRINT "- ",
+	END SELECT
+NEXT
+PRINT
+SELECT CASE "b"
+CASE "a" : PRINT "a"
+CASE "b" TO "d" : PRINT "b to d"
+END SELECT
+IF n = 1 THEN
+	PRINT "one"
+ELSEIF n = 9 THEN
+	IF n > 5 THEN PRINT "nine" ELSE PRINT "BAD"
+ELSE
+	PRINT "BAD"
+END IF
+IF n = 9 THEN IF n = 8 THEN PRINT "BAD" ELSE PRINT "inner else"
+IF n = 8 THEN PRINT "BAD" : PRINT "BAD" ELSE PRINT "p1 ", : PRINT "p2"
+GOSUB show : GOSUB 900 : PRINT "back"
+c = 0
+100 c = c + 1
+IF c < 3 THEN 100
+PRINT "c=", c
+FOR k = 1 TO 4
+	ON k GOTO l1, l2, l3
+	PRINT "none ", : GOTO nx
+l1:	PRINT "first ", : GOTO nx
+l2:	PRINT "second ", : GOTO nx
+l3:	PRINT "third ",
+nx:
+NEXT
+PRINT
+ON 2 GOSUB show, 900, show
+COMMENT
+	anything at all, IF PRINT (
+	COMMENT
+	nested
+	END COMMENT
+END COMMENT
+REM classic remark
+GOTO done
+PRINT "BAD"
+show: PRINT "show ", : RETURN
+900 PRINT "nine hundred ",
+GOSUB show
+RETURN
+done: PRINT : END
+PRINT "BAD"

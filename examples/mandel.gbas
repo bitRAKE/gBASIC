@@ -1,0 +1,23 @@
+; Mandelbrot set in text
+CONST WIDTH = 72, HEIGHT = 28, LIMIT = 200
+shades$ = " .:-=+*#%@"
+FOR row% = 0 TO HEIGHT
+	ci = (row% - HEIGHT / 2) / (HEIGHT / 2) * 1.25
+	line$ = ""
+	FOR col% = 0 TO WIDTH
+		n% = depth(col% / WIDTH * 3 - 2.2, ci)
+		IF n% = LIMIT THEN n% = 9 ELSE n% = n% MOD 9
+		line$ = line$ + MID$(shades$, n% + 1, 1)
+	NEXT
+	PRINT line$
+NEXT
+
+FUNCTION depth(cr, ci) AS INTEGER
+	DO
+		t = x * x - y * y + cr
+		y = 2 * x * y + ci
+		x = t
+		k% = k% + 1
+	LOOP UNTIL x * x + y * y > 4 OR k% = LIMIT
+	RETURN k%
+END FUNCTION

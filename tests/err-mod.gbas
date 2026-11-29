@@ -1,0 +1,3 @@
+PRINT "start"
+z% = 0 : PRINT 5 MOD z%
+PRINT "BAD"

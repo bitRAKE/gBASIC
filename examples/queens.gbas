@@ -1,0 +1,32 @@
+; all solutions of the eight queens problem, by recursion
+CONST N = 8
+DIM SHARED count%, column(N)
+place 1
+PRINT count%, " solutions"
+
+SUB place(row%)
+	IF row% > N THEN
+		count% = count% + 1
+		IF count% = 1 THEN show
+		EXIT SUB
+	END IF
+	FOR c% = 1 TO N
+		IF free(row%, c%) THEN column(row%) = c% : place row% + 1
+	NEXT
+END SUB
+
+FUNCTION free(row%, c%) AS INTEGER
+	FOR r% = 1 TO row% - 1
+		IF column(r%) = c% OR ABS(column(r%) - c%) = row% - r% THEN RETURN 0
+	NEXT
+	RETURN -1
+END FUNCTION
+
+SUB show
+	FOR r% = 1 TO N
+		FOR c% = 1 TO N
+			IF column(r%) = c% THEN PRINT "Q ", ELSE PRINT ". ",
+		NEXT
+		PRINT
+	NEXT
+END SUB

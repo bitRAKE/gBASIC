@@ -1,0 +1,13 @@
+; number guessing
+RANDOMIZE
+secret% = INT(RND * 100) + 1
+PRINT "I am thinking of a number from 1 to 100."
+DO
+	INPUT "Your guess? ", g%
+	tries% = tries% + 1
+	SELECT CASE SGN(g% - secret%)
+	CASE -1 : PRINT "Too low."
+	CASE 1 : PRINT "Too high."
+	CASE ELSE : PRINT "Right, in ", tries%, " tries!"
+	END SELECT
+LOOP UNTIL g% = secret%

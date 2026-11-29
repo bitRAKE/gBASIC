@@ -1,0 +1,29 @@
+; arrays and DATA
+DIM a(5), m%(2, 3), s$(2), big(1000)
+FOR i = 0 TO 5 : a(i) = i * i : NEXT
+PRINT a(0), " ", a(3), " ", a(5), " ", a(a(1) + 1)
+FOR r = 0 TO 2 : FOR c = 0 TO 3 : m%(r, c) = r * 10 + c : NEXT : NEXT
+PRINT m%(0, 0), " ", m%(1, 2), " ", m%(2, 3)
+s$(0) = "zero" : s$(2) = s$(0) + "+two" : s$(0) = "changed"
+PRINT s$(0), "|", s$(1), "|", s$(2)
+a(2) = a(2) + a(3) : PRINT a(2)
+READ n% : FOR i = 1 TO n% : READ t$, v : PRINT t$, "=", v, " ", : NEXT : PRINT
+RESTORE more : READ t$, v : PRINT t$, "=", v
+RESTORE : READ v : PRINT v
+CALL bubble : FOR i = 0 TO 5 : PRINT a(i), " ", : NEXT : PRINT
+FOR i = 2 TO 1000 : big(i) = 1 : NEXT
+FOR i = 2 TO 31 : IF big(i) THEN GOSUB strike
+NEXT i
+c = 0 : FOR i = 2 TO 1000 : c = c + big(i) : NEXT : PRINT c, " primes"
+END
+strike: FOR j = i * i TO 1000 STEP i : big(j) = 0 : NEXT j : RETURN
+DATA 2, "pi", 3.14159
+more: DATA "e", -2.5, "unused", 1
+SUB bubble
+	a(0) = 50 : a(1) = 7
+	FOR i% = 0 TO 4
+		FOR j% = 0 TO 4 - i%
+			IF a(j%) > a(j% + 1) THEN t = a(j%) : a(j%) = a(j% + 1) : a(j% + 1) = t
+		NEXT
+	NEXT
+END SUB

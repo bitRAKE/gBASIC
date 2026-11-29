@@ -1,0 +1,16 @@
+# disable end of line conversion on all files (act responsibly)
+*	-text
+
+*.cmd	eol=crlf
+
+# fasmg sources: GitHub's linguist has no fasmg grammar; Assembly is closest
+*.asm	linguist-language=Assembly
+*.inc	linguist-language=Assembly
+*.g	linguist-language=Assembly
+*.gbas	linguist-language=BASIC
+
+# build outputs kept as references
+*.exe	binary
+*.obj	binary
+*.lib	binary
+*.res	binary

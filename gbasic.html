@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>gBASIC runner</title>
+<style>
+	body { font: 15px system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; padding: 0 1rem }
+	pre { background: #111; color: #ddd; padding: 1rem; min-height: 12rem; white-space: pre-wrap; font: 14px Consolas, monospace }
+</style>
+<h1>gBASIC runner</h1>
+<p>Choose a module made with <code>basic-wasm.g</code>: <input type="file" id="file" accept=".wasm"></p>
+<pre id="out"></pre>
+<script src="gbasic.js"></script>
+<script>
+	const out = document.getElementById("out");
+	document.getElementById("file").onchange = async e => {
+		out.textContent = "";
+		const text = [];
+		try {
+			const code = await runBasic(await e.target.files[0].arrayBuffer(), {
+				write: s => text.push(s),
+				readLine: () => prompt(text.join("").slice(-200)),
+			});
+			if (code) text.push("(exit code " + code + ")");
+		} catch (err) { text.push(String(err)); }
+		out.textContent = text.join("");
+		e.target.value = "";
+	};
+</script>

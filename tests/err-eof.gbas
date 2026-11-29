@@ -1,0 +1,3 @@
+PRINT "start"
+INPUT x
+PRINT "BAD"
