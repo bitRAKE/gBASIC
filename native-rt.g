@@ -74,6 +74,8 @@ macro native.api func*, args&
 				match =addr a, arg
 					lea eax,[a]
 					push eax
+				else match [m], arg
+					push dword arg
 				else
 					push arg
 				end match
@@ -573,7 +575,8 @@ macro native.runtime
 		cmp	eax,7FF00000h
 		je	run.err_overflow
 		if BITS = 64
-			movq	xmm0,[wbp-16]
+			mov	rax,[wbp-16]
+			db	66h,48h,0Fh,6Eh,0C0h	; movq xmm0,rax: no SSE2 include needed
 			mov	edx,409h
 			mov	r8d,80000000h
 			lea	r9,[rbp-8]

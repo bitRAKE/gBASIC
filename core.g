@@ -7,7 +7,7 @@ gBASIC.core = 1
 include 'calm.g'
 
 define BASIC BASIC
-gb = 0					; gb.name: module variables, for ASM blocks
+?gb = 0					; gb.name: module variables, for ASM blocks
 
 namespace BASIC
 
@@ -16,11 +16,11 @@ define TARGETS
 restore TARGETS
 
 ; sizes of the program database
-NSYM = 0
-NKON = 0
-NLAB = 0
-NPROC = 0
-NDATA = 0
+?NSYM = 0
+?NKON = 0
+?NLAB = 0
+?NPROC = 0
+?NDATA = 0
 
 ; The plain operations of the IR, those that only map stack operands to a result:
 ;	def type, name, argument types (deepest first), result type or "none"

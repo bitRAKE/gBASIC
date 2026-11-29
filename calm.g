@@ -1,20 +1,24 @@
 ; calm.g -- additions to the CALM command set used throughout gBASIC
-;	(initsym/asm are the idioms of xcalm.inc; upstream core does not carry them)
+;
+; The namespace of CALM commands is shared with everything else in the assembly, and an
+; instruction defined once is forward-referenced even by text in front of it: a command
+; named OUT would turn every label "out:" of x86-2.inc into a call. Hence the prefix;
+; basic.g removes the commands again once everything has been defined.
 
 if ~ defined gBASIC.calm
 restore gBASIC.calm
 gBASIC.calm = 1
 
-; initsym var, text -- value given once, when the instruction is defined;
+; gbinitsym var, text -- value given once, when the instruction is defined;
 ; names in the text keep the context of the instruction being defined
-calminstruction calminstruction?.initsym? var*, val&
+calminstruction calminstruction?.gbinitsym? var*, val&
 	publish var, val
 end calminstruction
 
-; asm line -- assemble a fixed line, with the context of the definition
-calminstruction calminstruction?.asm? line&
+; gbasm line -- assemble a fixed line, with the context of the definition
+calminstruction calminstruction?.gbasm? line&
 	local	name, i
-	initsym name, name.0
+	gbinitsym name, name.0
 	match	name.i, name
 	compute i, i+1
 	arrange name, name.i
@@ -23,10 +27,10 @@ calminstruction calminstruction?.asm? line&
 	assemble line
 end calminstruction
 
-; out pattern -- ARRANGE a line and assemble it
-calminstruction calminstruction?.out? pattern&
+; gbout pattern -- ARRANGE a line and assemble it
+calminstruction calminstruction?.gbout? pattern&
 	local	buf, cmd
-	initsym buf, buf.text
+	gbinitsym buf, buf.text
 	arrange cmd, =arrange buf=, pattern
 	assemble cmd
 	arrange cmd, =assemble buf

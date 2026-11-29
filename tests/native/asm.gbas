@@ -1,0 +1,60 @@
+; ASM blocks: variables, arrays, labels, block directives, code behind END
+DIM a%(7), d(3), k%
+n% = 20 : x = 2.25
+ASM
+	mov	ecx,[gb.n%]
+	xor	eax,eax
+  again:
+	add	eax,ecx
+	dec	ecx
+	jnz	again
+	mov	[gb.R%],eax
+	fld	[gb.x]
+	fsqrt
+	fstp	[gb.x]
+END ASM
+PRINT r%, " ", x
+ASM
+	repeat 8, i:0
+		mov	[gb.a%+4*i],i*i
+	end repeat
+	K = 3
+	if K = 3
+		mov	[gb.k%],K
+	else
+		mov	[gb.k%],0
+	end if
+	macro twice op&
+		op
+		op
+	end macro
+	twice	add [gb.k%],10
+	iterate v, 1.5,2.5
+		virtual
+			dq v
+			load bits:qword from $$
+		end virtual
+		mov	dword [gb.d+8*(%-1)],bits and 0FFFFFFFFh
+		mov	dword [gb.d+8*(%-1)+4],bits shr 32
+	end iterate
+END ASM
+FOR i = 0 TO 7 : PRINT a%(i), " ", : NEXT : PRINT k%, " ", d(0) + d(1)
+CALL viasub : PRINT n%
+ASM
+	call	behind_end
+END ASM
+PRINT n%
+END
+ASM
+  behind_end:
+	mov	[gb.n%],99
+	retn
+END ASM
+PRINT "BAD"
+END
+SUB viasub
+	SHARED n%
+	ASM
+		neg	[gb.n%]
+	END ASM
+END SUB

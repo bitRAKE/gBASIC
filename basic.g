@@ -1,6 +1,6 @@
 ; basic.g -- gBASIC language: parser, type checker, IR recorder
 ;
-;	fasmg -i "include 'basic-x64.g'" -i "include 'basic.g'" prog.gbas prog.exe
+;	fasm2 -i "include 'basic-x64.g'" -i "include 'basic.g'" prog.gbas
 ;
 ; The language never generates code. It records a typed stack-machine IR and,
 ; once the whole program has been read, replays it into every projection that
@@ -21,15 +21,15 @@ namespace BASIC
 ; ---- lexer -------------------------------------------------------------------
 ; TEXT is what remains of the line, TOK the current token, KIND its class.
 
-K_EOL = 0
-K_NUM = 1
-K_STR = 2
-K_ID  = 3
-K_OP  = 4
+?K_EOL = 0
+?K_NUM = 1
+?K_STR = 2
+?K_ID  = 3
+?K_OP  = 4
 
 define TEXT
 define TOK
-KIND = 0
+?KIND = 0
 
 calminstruction next
 	match	, TEXT
@@ -80,7 +80,7 @@ calminstruction fail msg
 end calminstruction
 
 define EMSG
-calminstruction calminstruction?.oops? msg&
+calminstruction calminstruction?.gboops? msg&
 	local	cmd
 	arrange cmd, =compute =EMSG=, msg
 	assemble cmd
@@ -95,7 +95,7 @@ calminstruction need_lparen
 	jno	no
 	call	next
 	exit
-    no: oops	'gBASIC: "(" expected'
+    no: gboops	'gBASIC: "(" expected'
 end calminstruction
 
 calminstruction need_rparen
@@ -103,7 +103,7 @@ calminstruction need_rparen
 	jno	no
 	call	next
 	exit
-    no: oops	'gBASIC: ")" expected'
+    no: gboops	'gBASIC: ")" expected'
 end calminstruction
 
 calminstruction need_eq
@@ -111,7 +111,7 @@ calminstruction need_eq
 	jno	no
 	call	next
 	exit
-    no: oops	'gBASIC: "=" expected'
+    no: gboops	'gBASIC: "=" expected'
 end calminstruction
 
 ; ---- IR recorder -------------------------------------------------------------
@@ -120,7 +120,7 @@ end calminstruction
 define QMAIN
 define QPROC
 define BUF
-SCOPE = 0				; 0 = module level, else procedure id
+?SCOPE = 0				; 0 = module level, else procedure id
 
 calminstruction put
 	check	SCOPE
@@ -131,7 +131,7 @@ calminstruction put
 end calminstruction
 
 ; ir pattern -- ARRANGE one IR operation and record it
-calminstruction calminstruction?.ir? pattern&
+calminstruction calminstruction?.gbir? pattern&
 	local	cmd
 	arrange cmd, =arrange =BUF=, pattern
 	assemble cmd
@@ -143,7 +143,7 @@ end calminstruction
 ; Anchors are defined before use so that every reference is resolved here.
 
 iterate name, var,sym,lab,labn,kon,proc,fwd,con,res,stmt,fn
-	name = 0
+	?name = 0
 end iterate
 ; VAR.scope.name?  -> symbol id
 define VAR var
@@ -168,11 +168,11 @@ define STMT stmt
 ; FN.word?         -> builtin function
 define FN fn
 
-NSYM = 0
-NLAB = 0
-NKON = 0
-NPROC = 0
-NDATA = 0
+?NSYM = 0
+?NLAB = 0
+?NKON = 0
+?NPROC = 0
+?NDATA = 0
 ; type of a name without suffix
 define DEFTYPE f
 
@@ -183,21 +183,26 @@ end iterate
 define NAME
 ; type letter of the symbol in VID
 define VT
-VID = 0
-FOUND = 0				; result of findvar (the flag does not survive CALL)
-LID = 0 				; current label
-LINENO = 0
-RAW = 0 				; inside a raw block: 1 = COMMENT, 2 = ASM
-NEST = 0
-PKIND = 0				; inside a procedure: 1 = SUB, 2 = FUNCTION
-RESULT = 0				; its result variable
+?VID = 0
+?FOUND = 0				; result of findvar (the flag does not survive CALL)
+?LID = 0 				; current label
+?LINENO = 0
+?RAW = 0 				; inside a raw block: 1 = COMMENT, 2 = ASM
+?NEST = 0
+?PKIND = 0				; inside a procedure: 1 = SUB, 2 = FUNCTION
+?RESULT = 0				; its result variable
 define NMSTK
 define TYSTK
 define LOOPK
 define FSTK
 define WTYPE
 define TY_I i
-dat = 0
+?dat = 0
+?rawb = 0
+; RAWB.block.line, RAWB.block.n
+define RAWB rawb
+?NRAW = 0
+?RAWLINE = 0
 ; DAT.index.attribute
 define DAT dat
 
@@ -226,22 +231,22 @@ calminstruction checkname
 	jyes	ok
    bad: arrange s, NAME
 	stringify s
-	oops	'gBASIC: invalid name "' bappend s bappend '" (operators may need spaces: a ^ b, a \ b)'
+	gboops	'gBASIC: invalid name "' bappend s bappend '" (operators may need spaces: a ^ b, a \ b)'
     ok: compute i, i+1
 	jump	scan
   fine: arrange s, RES.NAME?
 	check	definite s
-	jyes	word
+	jyes	named
 	arrange s, STMT.NAME?
 	match	p:priormacro, s, :
-	jyes	word
+	jyes	named
 	arrange s, FN.NAME?
 	transform s
-	jyes	word
+	jyes	named
 	exit
-  word: arrange s, NAME
+  named: arrange s, NAME
 	stringify s
-	oops	'gBASIC: "' bappend s bappend '" is a reserved word'
+	gboops	'gBASIC: "' bappend s bappend '" is a reserved word'
 end calminstruction
 
 ; type implied by the spelling of NAME -> VT
@@ -345,7 +350,7 @@ calminstruction need_label		; current token names a label -> LID
 	call	getlabel
 	call	next
 	exit
-    no: oops	'gBASIC: label expected'
+    no: gboops	'gBASIC: label expected'
 end calminstruction
 
 ; ---- expressions ---------------------------------------------------------------
@@ -356,8 +361,8 @@ end calminstruction
 define EC
 define ET
 define EV
-AC = 0
-BC = 0
+?AC = 0
+?BC = 0
 define AT
 define BT
 define AV
@@ -439,7 +444,7 @@ calminstruction conv			; top operand -> type WANT
  isstr: match	=s, WANT
 	jyes	done
    bad: call	pushA
-	oops	'gBASIC: type mismatch (string and number)'
+	gboops	'gBASIC: type mismatch (string and number)'
   done: call	pushA
 end calminstruction
 
@@ -481,7 +486,7 @@ calminstruction unary
   done: call	pushA
 	exit
    bad: call	pushA
-	oops	'gBASIC: numeric operand expected'
+	gboops	'gBASIC: numeric operand expected'
 end calminstruction
 
 calminstruction binary
@@ -554,7 +559,7 @@ calminstruction binary
 	match	=add, OPR
 	jyes	done
    bad: call	pushA
-	oops	'gBASIC: operator does not apply to these operands'
+	gboops	'gBASIC: operator does not apply to these operands'
   bool: arrange AT, =i
   done: call	pushA
 	exit
@@ -623,7 +628,7 @@ calminstruction binary
  wrap:	compute AV, ((AV + 1 shl 31) and 0FFFFFFFFh) - 1 shl 31
 	jump	done
  zero:	call	pushA
-	oops	'gBASIC: division by zero in constant expression'
+	gboops	'gBASIC: division by zero in constant expression'
 end calminstruction
 
 ; Operator stack: OPS holds operators and bracket markers, OPP their precedence
@@ -633,8 +638,8 @@ end calminstruction
 define OPS
 define OPP
 define ARGC
-NARGS = 0
-PREC = 0
+?NARGS = 0
+?PREC = 0
 
 calminstruction reduce			; apply operators of precedence >= PREC
 	local	p, o
@@ -701,7 +706,7 @@ listed: check	n = NARGS
 	jump	each
  count: take	, TSTK
 	jyes	count
-	oops	'gBASIC: wrong number of arguments'
+	gboops	'gBASIC: wrong number of arguments'
   done:
 end calminstruction
 
@@ -735,7 +740,7 @@ calminstruction element
 	arrange CODE, AV | =x.=bound d1 | =i.=const NKON | =i.=mul | BV | =x.=bound d2 | =i.=add
 	compute NKON, NKON+1
 	exit
- count: oops	'gBASIC: wrong number of subscripts'
+ count: gboops	'gBASIC: wrong number of subscripts'
 end calminstruction
 
 ; user procedure call, NARGS operands, NAME -> CODE, VT (empty for a SUB)
@@ -789,7 +794,7 @@ calminstruction usercall
 	stringify s
 	arrange CODE,
 	arrange VT,
-	oops	'gBASIC: "' bappend s bappend '" is neither an array, a function nor a SUB'
+	gboops	'gBASIC: "' bappend s bappend '" is neither an array, a function nor a SUB'
 end calminstruction
 
 ; a closing bracket was read: finish the construct of the marker in OPS
@@ -814,7 +819,7 @@ calminstruction finish_call
 	compute AV, 0
 	arrange AT, =i
 	call	pushA
-	oops	'gBASIC: a SUB has no value'
+	gboops	'gBASIC: a SUB has no value'
 
  array: compute VID, VID
 	call	element
@@ -901,9 +906,9 @@ operand:
 	jyes	missing
 	arrange t, TOK
 	stringify t
-	oops	'gBASIC: operand expected, found "' bappend t bappend '"'
+	gboops	'gBASIC: operand expected, found "' bappend t bappend '"'
 missing:
-	oops	'gBASIC: operand expected'
+	gboops	'gBASIC: operand expected'
   plus: call	next
 	jump	operand
    neg: arrange t, =neg
@@ -990,7 +995,7 @@ scalar: arrange a, SYM.VID.=array
 	call	pushA
 	jump	operator
 noindex:
-	oops	'gBASIC: array used without subscript'
+	gboops	'gBASIC: array used without subscript'
  call0: arrange MARK, =call =user NAME
 	compute NARGS, 0
 	call	finish_call
@@ -1016,7 +1021,7 @@ noindex:
 	compute NARGS, 0
 	call	finish_call
 	jump	operator
-fnneed: oops	'gBASIC: "(" expected after function name'
+fnneed: gboops	'gBASIC: "(" expected after function name'
 fnargs: arrange MARK, =call =fn NAME
 	jump	enter
 applied:
@@ -1038,7 +1043,7 @@ applied:
 
 operator:
 	check	KIND = K_ID
-	jyes	word
+	jyes	named
 	check	KIND = K_OP
 	jno	finish
 	match	+, TOK
@@ -1070,7 +1075,7 @@ operator:
 	match	=,, TOK
 	jyes	comma
 	jump	finish
-  word: match	=AND?, TOK
+  named: match	=AND?, TOK
 	jyes	b_and
 	match	=OR?, TOK
 	jyes	b_or
@@ -1170,7 +1175,7 @@ finish: check	depth
 	call	reduce
 	call	popmark
 	exit
- unbal: oops	'gBASIC: unbalanced parentheses'
+ unbal: gboops	'gBASIC: unbalanced parentheses'
 end calminstruction
 
 ; drop anything a failed line has left behind
@@ -1267,7 +1272,7 @@ define fn.LCASE$? s : s : s.lcase
 ; ---- assignment targets ----------------------------------------------------------
 ; current token is the name -> LVID, LVT, LVCODE (subscript code, or empty)
 
-LVID = 0
+?LVID = 0
 define LVT
 define LVCODE
 
@@ -1314,10 +1319,10 @@ calminstruction lvalue
 	transform a
 	arrange LVT, a
 	exit
-  none: oops	'gBASIC: variable expected'
- const: oops	'gBASIC: a CONST cannot be changed'
- undim: oops	'gBASIC: array was not dimensioned (DIM)'
-  bare: oops	'gBASIC: array used without subscript'
+  none: gboops	'gBASIC: variable expected'
+ const: gboops	'gBASIC: a CONST cannot be changed'
+ undim: gboops	'gBASIC: array was not dimensioned (DIM)'
+  bare: gboops	'gBASIC: array used without subscript'
 end calminstruction
 
 ; record the subscript, then (the caller records a value), then the store
@@ -1329,9 +1334,9 @@ end calminstruction
 calminstruction lvstore
 	match	, LVCODE
 	jyes	scalar
-	ir	LVT.=astore LVID
+	gbir	LVT.=astore LVID
 	exit
-scalar: ir	LVT.=store LVID
+scalar: gbir	LVT.=store LVID
 end calminstruction
 
 ; ---- statements --------------------------------------------------------------------
@@ -1340,7 +1345,7 @@ end calminstruction
 
 define BLK
 define FRAME
-STARTED = 0				; statement may follow without ":"
+?STARTED = 0				; statement may follow without ":"
 
 calminstruction top			; FRAME = innermost open block
 	local	f
@@ -1358,11 +1363,11 @@ calminstruction drop
 end calminstruction
 
 calminstruction jumpto			; unconditional, to label LID
-	ir	=x.=jump LID
+	gbir	=x.=jump LID
 end calminstruction
 
 calminstruction place			; label LID here
-	ir	=x.=label LID
+	gbir	=x.=label LID
 end calminstruction
 
 calminstruction assign
@@ -1397,7 +1402,7 @@ calminstruction stmt.PRINT?
 	compute nl, 1
 	call	expr
 	call	flush
-	ir	VT.=print
+	gbir	VT.=print
 	match	=,, TOK
 	jno	done
 	compute nl, 0
@@ -1405,7 +1410,7 @@ calminstruction stmt.PRINT?
 	jump	loop
   done: check	nl
 	jno	quiet
-	ir	=x.=nl
+	gbir	=x.=nl
  quiet:
 end calminstruction
 
@@ -1415,19 +1420,19 @@ calminstruction stmt.INPUT?
 	jno	vars
 	call	expr
 	call	flush
-	ir	=s.=print
+	gbir	=s.=print
 	match	=,, TOK
 	jno	comma
 	call	next
   vars: call	lvalue
 	call	lvindex
-	ir	LVT.=input
+	gbir	LVT.=input
 	call	lvstore
 	match	=,, TOK
 	jno	done
 	call	next
 	jump	vars
- comma: oops	'gBASIC: "," expected after the prompt'
+ comma: gboops	'gBASIC: "," expected after the prompt'
   done:
 end calminstruction
 
@@ -1451,11 +1456,11 @@ calminstruction stmt.SWAP?
 	jyes	ok
 	match	=s =s, VT
 	jyes	ok
-    no: oops	'gBASIC: SWAP needs two simple variables of the same type'
-    ok: ir	t.=load a
-	ir	t.=load LVID
-	ir	t.=store a
-	ir	t.=store LVID
+    no: gboops	'gBASIC: SWAP needs two simple variables of the same type'
+    ok: gbir	t.=load a
+	gbir	t.=load LVID
+	gbir	t.=store a
+	gbir	t.=store LVID
 end calminstruction
 
 calminstruction stmt.CONST?
@@ -1482,10 +1487,10 @@ calminstruction stmt.CONST?
 	jno	done
 	call	next
 	jump	again
-    no: oops	'gBASIC: name expected after CONST'
-   dup: oops	'gBASIC: CONST is already defined'
+    no: gboops	'gBASIC: name expected after CONST'
+   dup: gboops	'gBASIC: CONST is already defined'
 notconst:
-	oops	'gBASIC: CONST needs an integer expression or a literal'
+	gboops	'gBASIC: CONST needs an integer expression or a literal'
   done:
 end calminstruction
 
@@ -1503,7 +1508,7 @@ calminstruction astype
 	arrange VT, =s
 	match	=STRING?, TOK
 	jyes	ok
-	oops	'gBASIC: INTEGER, DOUBLE or STRING expected after AS'
+	gboops	'gBASIC: INTEGER, DOUBLE or STRING expected after AS'
     ok: call	next
   done:
 end calminstruction
@@ -1518,7 +1523,7 @@ calminstruction dimsize 		; constant subscript bound -> AV
 	check	AV >= 0 & AV < 1 shl 24
 	jyes	done
     no: compute AV, 0
-	oops	'gBASIC: array bound must be a non-negative integer constant'
+	gboops	'gBASIC: array bound must be a non-negative integer constant'
   done:
 end calminstruction
 
@@ -1586,9 +1591,9 @@ calminstruction stmt.DIM?
 	jno	done
 	call	next
 	jump	each
-    no: oops	'gBASIC: name expected after DIM'
-   dup: oops	'gBASIC: variable is already in use'
-inproc: oops	'gBASIC: arrays are dimensioned at module level'
+    no: gboops	'gBASIC: name expected after DIM'
+   dup: gboops	'gBASIC: variable is already in use'
+inproc: gboops	'gBASIC: arrays are dimensioned at module level'
   done:
 end calminstruction
 
@@ -1610,7 +1615,7 @@ calminstruction stmt.SHARED?		; in a procedure: use the module's variable
 	jno	done
 	call	next
 	jump	each
-    no: oops	'gBASIC: SHARED name[, name] belongs inside a procedure'
+    no: gboops	'gBASIC: SHARED name[, name] belongs inside a procedure'
   done:
 end calminstruction
 
@@ -1631,12 +1636,12 @@ calminstruction stmt.IF?
 	compute n, LID
 	call	newlabel
 	compute e, LID
-	ir	=x.=jz n
+	gbir	=x.=jz n
 	match	=THEN?, TOK
 	jyes	then
 	match	=GOTO?, TOK
 	jyes	line
-	oops	'gBASIC: THEN expected'
+	gboops	'gBASIC: THEN expected'
   then: call	next
 	check	KIND = K_EOL
 	jyes	block
@@ -1686,7 +1691,7 @@ single: call	else_part
 	call	jumpto
 	compute STARTED, 0
   done: exit
-    no: oops	'gBASIC: ELSE without IF'
+    no: gboops	'gBASIC: ELSE without IF'
 end calminstruction
 
 calminstruction stmt.ELSEIF?
@@ -1700,7 +1705,7 @@ calminstruction stmt.ELSEIF?
 	match	=IF n e, FRAME
 	call	newlabel
 	compute n, LID
-	ir	=x.=jz n
+	gbir	=x.=jz n
 	call	drop
 	arrange FRAME, =IF n e
 	take	BLK, FRAME
@@ -1708,8 +1713,8 @@ calminstruction stmt.ELSEIF?
 	jno	then
 	call	next
 	exit
-  then: oops	'gBASIC: THEN expected'
-    no: oops	'gBASIC: ELSEIF without IF'
+  then: gboops	'gBASIC: THEN expected'
+    no: gboops	'gBASIC: ELSEIF without IF'
 end calminstruction
 
 calminstruction end_if			; FRAME on top is an IF of some kind
@@ -1733,7 +1738,7 @@ calminstruction close_if
 	jyes	ok
 	match	=ELSE r, FRAME
 	jyes	ok
-	oops	'gBASIC: END IF without IF'
+	gboops	'gBASIC: END IF without IF'
     ok: call	end_if
 end calminstruction
 
@@ -1753,7 +1758,7 @@ calminstruction stmt.WHILE?
 	arrange FRAME, =WHILE t e
 	take	BLK, FRAME
 	call	expr_int
-	ir	=x.=jz e
+	gbir	=x.=jz e
 end calminstruction
 
 calminstruction stmt.WEND?
@@ -1762,10 +1767,10 @@ calminstruction stmt.WEND?
 	match	=WHILE t e, FRAME
 	jno	no
 	call	drop
-	ir	=x.=jump t
-	ir	=x.=label e
+	gbir	=x.=jump t
+	gbir	=x.=label e
 	exit
-    no: oops	'gBASIC: WEND without WHILE'
+    no: gboops	'gBASIC: WEND without WHILE'
 end calminstruction
 
 ; --- DO top continue end
@@ -1787,11 +1792,11 @@ calminstruction stmt.DO?
 	jno	done
 	call	next
 	call	expr_int
-	ir	=x.=jnz e
+	gbir	=x.=jnz e
 	exit
  while: call	next
 	call	expr_int
-	ir	=x.=jz e
+	gbir	=x.=jz e
   done:
 end calminstruction
 
@@ -1800,24 +1805,24 @@ calminstruction stmt.LOOP?
 	call	top
 	match	=DO t c e, FRAME
 	jno	no
-	ir	=x.=label c
+	gbir	=x.=label c
 	match	=WHILE?, TOK
 	jyes	while
 	match	=UNTIL?, TOK
 	jyes	until
-	ir	=x.=jump t
+	gbir	=x.=jump t
 	jump	fin
  while: call	next
 	call	expr_int
-	ir	=x.=jnz t
+	gbir	=x.=jnz t
 	jump	fin
  until: call	next
 	call	expr_int
-	ir	=x.=jz t
+	gbir	=x.=jz t
    fin: call	drop
-	ir	=x.=label e
+	gbir	=x.=label e
 	exit
-    no: oops	'gBASIC: LOOP without DO'
+    no: gboops	'gBASIC: LOOP without DO'
 end calminstruction
 
 ; --- FOR type var limit top continue end sign step
@@ -1850,7 +1855,7 @@ calminstruction stmt.FOR?
 	arrange VT, t
 	call	hidden
 	compute lim, VID
-	ir	t.=store lim
+	gbir	t.=store lim
 	compute sgn, 1
 	match	=STEP?, TOK
 	jyes	step
@@ -1874,7 +1879,7 @@ calminstruction stmt.FOR?
 	arrange VT, t
 	call	hidden
 	compute stp, VID
-	ir	t.=store stp
+	gbir	t.=store stp
 	jump	ready
  known: check	AV >= 0
 	jyes	pos
@@ -1883,24 +1888,24 @@ calminstruction stmt.FOR?
 	publish a:, AV
 	compute stp, NKON
 	compute NKON, NKON+1
- ready: ir	t.=store v
+ ready: gbir	t.=store v
 	call	newlabel
 	compute top, LID
 	call	newlabel
 	compute c, LID
 	call	newlabel
 	compute e, LID
-	ir	=x.=label top
+	gbir	=x.=label top
 	check	sgn = 0
 	jyes	both
-	ir	t.=load v
-	ir	t.=load lim
+	gbir	t.=load v
+	gbir	t.=load lim
 	check	sgn = 2
 	jyes	down
-	ir	t.=le
+	gbir	t.=le
 	jump	test
-  down: ir	t.=ge
-  test: ir	=x.=jz e
+  down: gbir	t.=ge
+  test: gbir	=x.=jz e
 	jump	open
 	; run-time step: the sign selects the comparison
   both: call	newlabel
@@ -1913,27 +1918,27 @@ calminstruction stmt.FOR?
 	jyes	zero
 	compute AV, 0.0
   zero: publish a:, AV
-	ir	t.=load stp
-	ir	t.=const NKON
+	gbir	t.=load stp
+	gbir	t.=const NKON
 	compute NKON, NKON+1
-	ir	t.=ge
-	ir	=x.=jnz up
-	ir	t.=load v
-	ir	t.=load lim
-	ir	t.=ge
-	ir	=x.=jnz body
-	ir	=x.=jump e
-	ir	=x.=label up
-	ir	t.=load v
-	ir	t.=load lim
-	ir	t.=le
-	ir	=x.=jz e
-	ir	=x.=label body
+	gbir	t.=ge
+	gbir	=x.=jnz up
+	gbir	t.=load v
+	gbir	t.=load lim
+	gbir	t.=ge
+	gbir	=x.=jnz body
+	gbir	=x.=jump e
+	gbir	=x.=label up
+	gbir	t.=load v
+	gbir	t.=load lim
+	gbir	t.=le
+	gbir	=x.=jz e
+	gbir	=x.=label body
   open: arrange FRAME, =FOR t v lim top c e sgn stp
 	take	BLK, FRAME
 	exit
-    no: oops	'gBASIC: FOR needs a simple numeric variable'
-  noto: oops	'gBASIC: TO expected'
+    no: gboops	'gBASIC: FOR needs a simple numeric variable'
+  noto: gboops	'gBASIC: TO expected'
 end calminstruction
 
 calminstruction stmt.NEXT?
@@ -1952,24 +1957,24 @@ calminstruction stmt.NEXT?
 	check	VID = v
 	jno	other
 	call	next
-  anon: ir	=x.=label c
-	ir	t.=load v
+  anon: gbir	=x.=label c
+	gbir	t.=load v
 	check	sgn = 0
 	jyes	var
-	ir	t.=const stp
+	gbir	t.=const stp
 	jump	add
-   var: ir	t.=load stp
-   add: ir	t.=add
-	ir	t.=store v
-	ir	=x.=jump top
-	ir	=x.=label e
+   var: gbir	t.=load stp
+   add: gbir	t.=add
+	gbir	t.=store v
+	gbir	=x.=jump top
+	gbir	=x.=label e
 	call	drop
 	match	=,, TOK
 	jno	done
 	call	next
 	jump	again
-    no: oops	'gBASIC: NEXT without FOR'
- other: oops	'gBASIC: NEXT variable does not match FOR'
+    no: gboops	'gBASIC: NEXT without FOR'
+ other: gboops	'gBASIC: NEXT variable does not match FOR'
   done:
 end calminstruction
 
@@ -1983,7 +1988,7 @@ calminstruction stmt.SELECT?
 	call	expr
 	call	flush
 	call	hidden
-	ir	VT.=store VID
+	gbir	VT.=store VID
 	call	newlabel
 	compute n, LID
 	call	newlabel
@@ -1991,7 +1996,7 @@ calminstruction stmt.SELECT?
 	arrange FRAME, =SELECT VT VID n e 0
 	take	BLK, FRAME
 	exit
-    no: oops	'gBASIC: CASE expected after SELECT'
+    no: gboops	'gBASIC: CASE expected after SELECT'
 end calminstruction
 
 ; compare the selector with the next expression: OPR
@@ -2000,9 +2005,9 @@ calminstruction case_test
 	call	top
 	match	=SELECT t v n e s, FRAME
 	arrange o, OPR
-	ir	t.=load v
+	gbir	t.=load v
 	call	expr_as, t
-	ir	t.o
+	gbir	t.o
 end calminstruction
 
 calminstruction stmt.CASE?
@@ -2014,8 +2019,8 @@ calminstruction stmt.CASE?
 	jyes	late
 	check	s = 1
 	jno	first
-	ir	=x.=jump e
-	ir	=x.=label n
+	gbir	=x.=jump e
+	gbir	=x.=label n
 	call	newlabel
 	compute n, LID
  first: compute s, 1
@@ -2037,24 +2042,24 @@ calminstruction stmt.CASE?
 	jyes	range
 	arrange WANT, t
 	call	conv
-	ir	t.=load v
+	gbir	t.=load v
 	call	flush
-	ir	t.=eq
-	ir	=x.=jnz body
+	gbir	t.=eq
+	gbir	=x.=jnz body
 	jump	more
  range: arrange WANT, t
 	call	conv
-	ir	t.=load v
+	gbir	t.=load v
 	call	flush
-	ir	t.=ge
+	gbir	t.=ge
 	call	newlabel
 	compute miss, LID
-	ir	=x.=jz miss
+	gbir	=x.=jz miss
 	call	next
 	arrange OPR, =le
 	call	case_test
-	ir	=x.=jnz body
-	ir	=x.=label miss
+	gbir	=x.=jnz body
+	gbir	=x.=label miss
 	jump	more
     is: call	next
 	match	==, TOK
@@ -2069,7 +2074,7 @@ calminstruction stmt.CASE?
 	jyes	i_lt
 	match	>, TOK
 	jyes	i_gt
-	oops	'gBASIC: comparison expected after IS'
+	gboops	'gBASIC: comparison expected after IS'
   i_eq: arrange OPR, =eq
 	jump	rel
   i_ne: arrange OPR, =ne
@@ -2083,7 +2088,7 @@ calminstruction stmt.CASE?
   i_gt: arrange OPR, =gt
    rel: call	next
 	call	case_test
-	ir	=x.=jnz body
+	gbir	=x.=jnz body
   more: match	=,, TOK
 	jno	endlist
 	call	next
@@ -2091,16 +2096,16 @@ calminstruction stmt.CASE?
 endlist:
 	call	top
 	match	=SELECT t v n e s, FRAME
-	ir	=x.=jump n
-	ir	=x.=label body
+	gbir	=x.=jump n
+	gbir	=x.=label body
 	exit
   else: call	next
 	arrange FRAME, =SELECT t v n e 2
 	call	drop
 	take	BLK, FRAME
 	exit
-    no: oops	'gBASIC: CASE without SELECT'
-  late: oops	'gBASIC: CASE after CASE ELSE'
+    no: gboops	'gBASIC: CASE without SELECT'
+  late: gboops	'gBASIC: CASE after CASE ELSE'
 end calminstruction
 
 calminstruction close_select
@@ -2109,10 +2114,10 @@ calminstruction close_select
 	match	=SELECT t v n e s, FRAME
 	jno	no
 	call	drop
-	ir	=x.=label n
-	ir	=x.=label e
+	gbir	=x.=label n
+	gbir	=x.=label e
 	exit
-    no: oops	'gBASIC: END SELECT without SELECT'
+    no: gboops	'gBASIC: END SELECT without SELECT'
 end calminstruction
 
 ; --- jumps
@@ -2124,7 +2129,7 @@ end calminstruction
 
 calminstruction stmt.GOSUB?
 	call	need_label
-	ir	=x.=gosub LID
+	gbir	=x.=gosub LID
 end calminstruction
 
 calminstruction stmt.ON?
@@ -2133,7 +2138,7 @@ calminstruction stmt.ON?
 	arrange VT, =i
 	call	hidden
 	compute v, VID
-	ir	=i.=store v
+	gbir	=i.=store v
 	compute gosub, 0
 	match	=GOTO?, TOK
 	jyes	go
@@ -2149,28 +2154,28 @@ calminstruction stmt.ON?
 	publish VT:, n
 	call	newlabel
 	compute skip, LID
-	ir	=i.=load v
-	ir	=i.=const NKON
+	gbir	=i.=load v
+	gbir	=i.=const NKON
 	compute NKON, NKON+1
-	ir	=i.=eq
-	ir	=x.=jz skip
+	gbir	=i.=eq
+	gbir	=x.=jz skip
 	call	need_label
 	check	gosub
 	jyes	sub
 	call	jumpto
 	jump	step
-   sub: ir	=x.=gosub LID
-	ir	=x.=jump done
-  step: ir	=x.=label skip
+   sub: gbir	=x.=gosub LID
+	gbir	=x.=jump done
+  step: gbir	=x.=label skip
 	match	=,, TOK
 	jyes	each
-	ir	=x.=label done
+	gbir	=x.=label done
 	exit
-    no: oops	'gBASIC: GOTO or GOSUB expected'
+    no: gboops	'gBASIC: GOTO or GOSUB expected'
 end calminstruction
 
 calminstruction stmt.STOP?
-	ir	=x.=end
+	gbir	=x.=end
 end calminstruction
 
 ; EXIT / CONTINUE: search outwards for the loop, leaving the frames in place
@@ -2208,33 +2213,33 @@ calminstruction stmt.EXIT?
 	jyes	proc
 	match	=FUNCTION?, TOK
 	jyes	proc
-	oops	'gBASIC: FOR, DO, WHILE, SUB or FUNCTION expected after EXIT'
+	gboops	'gBASIC: FOR, DO, WHILE, SUB or FUNCTION expected after EXIT'
    for: call	next
 	call	findloop
 	match	=FOR a b c d e f g h, FRAME
 	jno	none
-	ir	=x.=jump f
+	gbir	=x.=jump f
 	exit
     do: call	next
 	call	findloop
 	match	=DO a b c, FRAME
 	jno	none
-	ir	=x.=jump c
+	gbir	=x.=jump c
 	exit
  while: call	next
 	call	findloop
 	match	=WHILE a b, FRAME
 	jno	none
-	ir	=x.=jump b
+	gbir	=x.=jump b
 	exit
   proc: check	SCOPE
 	jno	outside
 	call	next
-	ir	=x.=leave SCOPE
+	gbir	=x.=leave SCOPE
 	exit
-  none: oops	'gBASIC: EXIT outside of such a loop'
+  none: gboops	'gBASIC: EXIT outside of such a loop'
 outside:
-	oops	'gBASIC: not inside a procedure'
+	gboops	'gBASIC: not inside a procedure'
 end calminstruction
 
 calminstruction stmt.CONTINUE?
@@ -2248,26 +2253,26 @@ calminstruction stmt.CONTINUE?
 	arrange LOOPK, =WHILE
 	match	=WHILE?, TOK
 	jyes	while
-	oops	'gBASIC: FOR, DO or WHILE expected after CONTINUE'
+	gboops	'gBASIC: FOR, DO or WHILE expected after CONTINUE'
    for: call	next
 	call	findloop
 	match	=FOR a b c d e f g h, FRAME
 	jno	none
-	ir	=x.=jump e
+	gbir	=x.=jump e
 	exit
     do: call	next
 	call	findloop
 	match	=DO a b c, FRAME
 	jno	none
-	ir	=x.=jump b
+	gbir	=x.=jump b
 	exit
  while: call	next
 	call	findloop
 	match	=WHILE a b, FRAME
 	jno	none
-	ir	=x.=jump a
+	gbir	=x.=jump a
 	exit
-  none: oops	'gBASIC: CONTINUE outside of such a loop'
+  none: gboops	'gBASIC: CONTINUE outside of such a loop'
 end calminstruction
 
 ; --- DATA / READ / RESTORE
@@ -2297,7 +2302,7 @@ calminstruction stmt.DATA?
 	jno	done
 	call	next
 	jump	item
-    no: oops	'gBASIC: DATA items are literals or constants'
+    no: gboops	'gBASIC: DATA items are literals or constants'
   done:
 end calminstruction
 
@@ -2306,12 +2311,12 @@ calminstruction stmt.READ?
 	call	lvindex
 	match	=s, LVT
 	jyes	str
-	ir	=f.=read
+	gbir	=f.=read
 	match	=f, LVT
 	jyes	put_it
-	ir	=x.=f2i
+	gbir	=x.=f2i
 	jump	put_it
-   str: ir	=s.=read
+   str: gbir	=s.=read
 put_it: call	lvstore
 	match	=,, TOK
 	jno	done
@@ -2326,9 +2331,9 @@ calminstruction stmt.RESTORE?
 	match	=ELSE?, TOK
 	jyes	all
 	call	need_label
-	ir	=x.=restore_at LID
+	gbir	=x.=restore_at LID
 	exit
-   all: ir	=x.=restore
+   all: gbir	=x.=restore
 end calminstruction
 
 calminstruction stmt.RANDOMIZE?
@@ -2337,11 +2342,11 @@ calminstruction stmt.RANDOMIZE?
 	match	:, TOK
 	jyes	time
 	call	expr_int
-	ir	=x.=randomize
+	gbir	=x.=randomize
 	exit
-  time: ir	=x.=timer
-	ir	=x.=f2i
-	ir	=x.=randomize
+  time: gbir	=x.=timer
+	gbir	=x.=f2i
+	gbir	=x.=randomize
 end calminstruction
 
 ; --- procedures
@@ -2378,7 +2383,7 @@ calminstruction procedure
 	compute SCOPE, id
 	arrange a, PROC.id.=name
 	publish a, pname
-	ir	=x.=proc id
+	gbir	=x.=proc id
 	call	next
 	compute n, 0
 	compute sig, 0
@@ -2437,11 +2442,11 @@ params_done:
 	arrange a, FWD.pname?.=ret
 	publish a:, rt
 	exit
-   dup: oops	'gBASIC: procedure is already defined'
-nested: oops	'gBASIC: procedures cannot be nested'
+   dup: gboops	'gBASIC: procedure is already defined'
+nested: gboops	'gBASIC: procedures cannot be nested'
 inblock:
-	oops	'gBASIC: a procedure cannot be defined inside a block'
-    no: oops	'gBASIC: name expected'
+	gboops	'gBASIC: a procedure cannot be defined inside a block'
+    no: gboops	'gBASIC: name expected'
 end calminstruction
 
 calminstruction stmt.SUB?
@@ -2461,7 +2466,7 @@ calminstruction close_proc
 	call	top
 	match	=none, FRAME
 	jno	open
-	ir	=x.=endproc SCOPE
+	gbir	=x.=endproc SCOPE
 	call	check_labels
 	compute SCOPE, 0
 	exit
@@ -2470,8 +2475,8 @@ calminstruction close_proc
 	compute SCOPE, 0
   lose: take	, BLK
 	jyes	lose
-	oops	'gBASIC: unclosed ' bappend k bappend ' at the end of the procedure'
-    no: oops	'gBASIC: END SUB/FUNCTION does not match'
+	gboops	'gBASIC: unclosed ' bappend k bappend ' at the end of the procedure'
+    no: gboops	'gBASIC: END SUB/FUNCTION does not match'
 end calminstruction
 
 ; RETURN from GOSUB, or RETURN expr from a FUNCTION
@@ -2489,12 +2494,12 @@ calminstruction stmt.RETURN?
 	call	symtype
 	arrange t, VT
 	call	expr_as, t
-	ir	t.=store RESULT
-	ir	=x.=leave SCOPE
+	gbir	t.=store RESULT
+	gbir	=x.=leave SCOPE
 	exit
- gosub: ir	=x.=ret
+ gosub: gbir	=x.=ret
 	exit
-    no: oops	'gBASIC: RETURN with a value belongs inside a FUNCTION'
+    no: gboops	'gBASIC: RETURN with a value belongs inside a FUNCTION'
 end calminstruction
 
 ; procedure call as a statement; brackets around the whole list are optional
@@ -2551,7 +2556,7 @@ listed: compute bracket, 1
 	call	putcode
 	match	, VT
 	jyes	done
-	ir	VT.=drop
+	gbir	VT.=drop
   done:
 end calminstruction
 
@@ -2562,7 +2567,7 @@ calminstruction stmt.CALL?
 	call	next
 	call	callstmt
 	exit
-    no: oops	'gBASIC: procedure name expected'
+    no: gboops	'gBASIC: procedure name expected'
 end calminstruction
 
 ; --- END and its compounds
@@ -2578,7 +2583,7 @@ calminstruction stmt.END?
 	jyes	function
 	match	=WHILE?, TOK
 	jyes	while
-	ir	=x.=end
+	gbir	=x.=end
 	exit
     if: call	next
 	call	close_if
@@ -2587,7 +2592,7 @@ select: call	next
 	call	close_select
 	exit
  while: call	next
-	asm	stmt.WEND
+	gbasm	stmt.WEND
 	exit
    sub: call	next
 	compute AV, 1
@@ -2611,6 +2616,7 @@ end calminstruction
 
 calminstruction stmt.ASM?
 	compute RAW, 2
+	compute RAWLINE, 0
 end calminstruction
 
 ; ---- program driver ------------------------------------------------------------------
@@ -2661,8 +2667,8 @@ number:
 	publish a:, NDATA
 	call	place
 	exit
-   dup: oops	'gBASIC: label is already defined'
- taken: oops	'gBASIC: a line starting with a procedure name and ":" would be a label; use CALL'
+   dup: gboops	'gBASIC: label is already defined'
+ taken: gboops	'gBASIC: a line starting with a procedure name and ":" would be a label; use CALL'
 end calminstruction
 
 calminstruction statement
@@ -2683,7 +2689,7 @@ calminstruction statement
 	jyes	sub
 	arrange a, NAME
 	stringify a
-	oops	'gBASIC: unknown statement "' bappend a bappend '"'
+	gboops	'gBASIC: unknown statement "' bappend a bappend '"'
 bracket:
 	call	findvar
 	check	FOUND
@@ -2699,13 +2705,16 @@ keyword:
 	exit
    bad: arrange a, TOK
 	stringify a
-	oops	'gBASIC: statement expected, found "' bappend a bappend '"'
+	gboops	'gBASIC: statement expected, found "' bappend a bappend '"'
 end calminstruction
 
 calminstruction intercept! &line&
-	local	a, n
+	local	a, n, any
 	match	=BASIC=.=finish, line
 	jyes	finish
+	; with FIX in use fasm2 ends every include with this line, meaning its own "?"
+	match	=purge ? =, =include any?, line
+	jyes	fix
 	check	RAW
 	jyes	raw
 	match	, line
@@ -2736,7 +2745,7 @@ define: call	deflabel
 	match	:, TOK
 	jyes	colon
 	compute STARTED, 0
-	ir	=x.=line LINENO
+	gbir	=x.=line LINENO
 	call	statement
 	check	KIND = K_EOL
 	jyes	eol
@@ -2778,24 +2787,34 @@ rawasm: match	=END? =ASM?, line
 	jyes	endraw
 	match	, line
 	jyes	done
-	arrange BUF, =x.=asm line
-	call	put
+	arrange a, RAWB.NRAW.RAWLINE
+	publish a:, line
+	compute RAWLINE, RAWLINE+1
 	exit
 endraw: compute RAW, 0
+	arrange a, RAWB.NRAW.=n
+	publish a:, RAWLINE
+	gbir	=x.=asm NRAW
+	compute NRAW, NRAW+1
 	exit
 
-finish: asm	mvmacro intercept,?
+   fix: gbasm	mvmacro intercept,?
+	assemble line
+	gbasm	mvmacro ?,intercept
+	exit
+
+finish: gbasm	mvmacro intercept,?
 	call	close
 end calminstruction
 
 ; ---- replay ---------------------------------------------------------------------------
 
 define TGT
-LIVE = 1
+?LIVE = 1
 
 ; the recorded program as a constant list, replayable any number of times
-NIR = 0
-irl = 0
+?NIR = 0
+?irl = 0
 define IRL irl
 
 calminstruction freeze
@@ -2842,6 +2861,8 @@ calminstruction replay			; every recorded operation -> TGT
 	match	=x.=proc r, op
 	jyes	wake
 	match	=x.=endproc r, op
+	jyes	wake
+	match	=x.=asm r, op
 	jyes	wake
 	check	LIVE
 	jno	loop
@@ -2905,15 +2926,21 @@ inproc: err	'gBASIC: unclosed SUB or FUNCTION at end of program'
 	jyes	main
 	arrange a, TGT.=ext
 	transform a
-	out	=virtual =at 0 =as a
+	gbout	=virtual =at 0 =as a
 	arrange a, TGT.=begin
 	assemble a
 	call	replay
 	arrange a, TGT.=finish
 	assemble a
-	asm	end virtual
+	gbasm	end virtual
 	jump	each
   main: compute first, 0
+	arrange a, TGT.=ext
+	transform a
+	match	'exe', a
+	jyes	named
+	gbout	=format =binary =as a
+ named:
 	arrange a, TGT.=begin
 	assemble a
 	call	replay
@@ -2926,6 +2953,10 @@ end calminstruction
 ; the definitions above only gave the instructions something to bind to:
 ; every value stack starts out empty
 restore QMAIN,QPROC,EC,ET,EV,OPS,OPP,ARGC,TSTK,BLK,FSTK,NMSTK,TYSTK
+
+; the added CALM commands have done their work
+purge calminstruction?.gbir?, calminstruction?.gboops?
+purge calminstruction?.gbinitsym?, calminstruction?.gbasm?, calminstruction?.gbout?
 
 end namespace
 

@@ -7,7 +7,7 @@ include 'core.g'
 
 namespace BASIC
 	define c_ c_
-	c_ = 0
+	?c_ = 0
 	namespace c_
 		define ext 'c'
 		define SYMS BASIC.sym
@@ -15,17 +15,17 @@ namespace BASIC
 		define PROCS BASIC.proc
 		define LABNS BASIC.labn
 		define DATS BASIC.dat
-		rets = 0
-		peak = 0
+		?rets = 0
+		?peak = 0
 		define RETS rets
 		define PEAK peak
 
-		D = 0			; current stack depth
-		TOP = 0 		; deepest so far in this function
-		FN = 0			; function being written, 0 = main
-		NRET = 0		; GOSUB return points, numbered through the program
-		RET0 = 0		; first one of this function
-		INMAIN = 0
+		?D = 0			; current stack depth
+		?TOP = 0 		; deepest so far in this function
+		?FN = 0			; function being written, 0 = main
+		?NRET = 0		; GOSUB return points, numbered through the program
+		?RET0 = 0		; first one of this function
+		?INMAIN = 0
 		define STR		; result of dec, name, ...
 
 		calminstruction text s
@@ -74,7 +74,7 @@ namespace BASIC
 		define T_I i
 		define T_F f
 		define T_S s
-		FNAME = 0
+		?FNAME = 0
 
 		; FNAME(stack operands listed in SIG) -> RES
 		calminstruction apply
@@ -112,8 +112,8 @@ namespace BASIC
 		macro plain_op t, op, args, res
 			calminstruction t.op
 				local	a, r
-				initsym a, args
-				initsym r, res
+				gbinitsym a, args
+				gbinitsym r, res
 				arrange SIG, a
 				arrange RES, r
 				compute FNAME, `t bappend '_' bappend `op
@@ -289,7 +289,7 @@ namespace BASIC
 			call	stmt, s
 		end calminstruction
 
-		calminstruction x.asm &line&
+		calminstruction x.asm id
 			err	'gBASIC: ASM blocks need a native projection'
 		end calminstruction
 

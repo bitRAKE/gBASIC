@@ -1,0 +1,45 @@
+; BASIC outside, x87 inside: one source, PE32 or PE32+
+DIM row%, col%, k%, limit%
+limit% = 180 : four = 4 : shade$ = ".,:;-=+*%"
+
+FOR row% = -11 TO 11
+	ci = row% / 10
+	a$ = ""
+	FOR col% = 0 TO 63
+		cr = col% / 22 - 2.1
+		ASM
+			mov	ecx,[gb.limit%]
+			fld	[gb.ci]
+			fld	[gb.cr]
+			times 2	fldz
+		@@:	fld	st0		; x  y  cr ci
+			fmul	st0,st0
+			fld	st2
+			fmul	st0,st0 	; yy xx x  y  cr ci
+			fld	st0
+			fadd	st0,st2
+			fcomp	[gb.four]
+			fnstsw	ax
+			sahf
+			ja	@f
+			fsubp	st1,st0 	; xx-yy
+			fadd	st0,st3 	; x' x  y  cr ci
+			fxch	st1
+			fmulp	st2,st0 	; x' xy cr ci
+			fxch	st1
+			fadd	st0,st0
+			fadd	st0,st3
+			fxch	st1		; x' y' cr ci
+			dec	ecx
+			jnz	@b
+			times 2 fldz
+		@@:
+			repeat 6
+				fstp	st0
+			end repeat
+			mov	[gb.k%],ecx
+		END ASM
+		IF k% THEN a$ = a$ + MID$(shade$, 1 + (limit% - k%) MOD 9, 1) ELSE a$ = a$ + " "
+	NEXT
+	PRINT a$
+NEXT

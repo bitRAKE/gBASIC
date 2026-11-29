@@ -1,0 +1,27 @@
+; fasm2: needs its language layer -- @@, times, irps, SSE/AVX, dup, labelled data
+DIM f(3), n%, t%
+FOR i = 0 TO 3 : f(i) = i + 0.5 : NEXT
+ASM
+	movupd	xmm0,xword [gb.f]
+	movupd	xmm1,xword [gb.f+16]
+	mulpd	xmm0,xmm0
+	mulpd	xmm1,xmm1
+	movupd	xword [gb.f],xmm0
+	movupd	xword [gb.f+16],xmm1
+	mov	ecx,10
+	xor	eax,eax
+@@:	add	eax,ecx
+	loop	@b
+	mov	[gb.n%],eax
+	irps r, 1 2 3
+		sub	eax,r
+	end irps
+	times 3 nop
+	mov	eax,[table+4*2]
+	mov	[gb.t%],eax
+	jmp	@f
+	table dd 2 dup (7), 42, ?
+@@:
+END ASM
+IF n% = 55 THEN PRINT "loop ok"
+PRINT f(0), " ", f(1), " ", f(2), " ", f(3), " ", t%

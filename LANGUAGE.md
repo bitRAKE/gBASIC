@@ -50,7 +50,7 @@ CONST name = constant, ...		SWAP a, b
 DATA constant, ...    READ v, ...    RESTORE [label]
 RANDOMIZE [n]				the same n gives the same numbers on every target
 END    STOP
-ASM / END ASM				raw assembly (x86, x64); module variables are gb.name
+ASM / END ASM				assembly language (x86, x64), see below
 ```
 
 ## Procedures
@@ -66,6 +66,20 @@ level; arrays and constants always are. Labels are local. A function returns wit
 
 Call a SUB as `name a, b`, `name(a, b)` or `CALL name(a, b)`. At the start of a line `name :` is a label, so use `CALL`
 there; the compiler says so.
+
+## ASM blocks
+
+The text between `ASM` and `END ASM` is ordinary source for the assembler: instructions, labels, data, `repeat`, `if`,
+`macro`, `include`, and with fasm2 `@@`, `times`, `irps` and every instruction set.
+
+- `gb.name` is the label of a module variable or array and has its size: `fld [gb.x]`, `mov [gb.a%+4*i],5`.
+  Doubles are qwords, integers dwords, strings pointers (0 = empty string). Array elements are contiguous, the last
+  subscript varies fastest. Local variables and constants have no name.
+- All registers except `ebp`/`rbp` and `esp`/`rsp` may be changed. The x87 stack has to be empty again at the end, and its
+  control word as it was. On x64 the stack is not aligned for calling API functions.
+- A block is never dropped as unreachable, so routines can be placed behind `END`. Labels are global.
+- A block directive has to be closed in the block where it was opened; a name defined with `fix` lasts for its block.
+- fasm2's `@@:` cannot be followed by a block directive in the same line.
 
 ## Functions
 

@@ -21,7 +21,7 @@ include 'core.g'
 
 namespace BASIC
 	define wasm wasm
-	wasm = 0
+	?wasm = 0
 	namespace wasm
 		define ext 'wasm'
 		define SYMS BASIC.sym
@@ -30,7 +30,7 @@ namespace BASIC
 		define LABNS BASIC.labn
 		define DATS BASIC.dat
 		iterate name, size,arms,arm,slot,kofs,vofs,imp
-			name = 0
+			?name = 0
 		end iterate
 		define SIZES size
 		define ARMS arms
@@ -40,45 +40,45 @@ namespace BASIC
 		define VOFS vofs
 		define IMP imp
 
-		E_BOUNDS = 0
-		E_ZERO = 1
-		E_RETURN = 2
-		FOUR = 4
-		EIGHT = 8
-		TWO = 2
-		THREE = 3
-		ONE = 1
-		SIXTEEN = 16
-		ZERO = 0
-		DATA0 = 16
-		NGLOB = 0
-		MEMSTART = 0
+		?E_BOUNDS = 0
+		?E_ZERO = 1
+		?E_RETURN = 2
+		?FOUR = 4
+		?EIGHT = 8
+		?TWO = 2
+		?THREE = 3
+		?ONE = 1
+		?SIXTEEN = 16
+		?ZERO = 0
+		?DATA0 = 16
+		?NGLOB = 0
+		?MEMSTART = 0
 		define SIG
 		define RES
-		NM = 0
+		?NM = 0
 		; what an import entry writes: types / names
 		define MODE
 
-		FN = 0			; function being written, 0 = main
-		ARM = 0 		; arm being written
-		NARMS = 1		; arms of this function (from the previous pass)
-		CC = 0			; a WebAssembly truth value (1/0) is on the stack
-		NIMP = 0
-		PC = 0			; scratch locals, after the variables
-		TI = 0
-		TF = 0
-		TB = 0
-		INFN = 0
-		NAMED = 0
-		FSTART = 0
-		CODEAT = 0
+		?FN = 0			; function being written, 0 = main
+		?ARM = 0 		; arm being written
+		?NARMS = 1		; arms of this function (from the previous pass)
+		?CC = 0			; a WebAssembly truth value (1/0) is on the stack
+		?NIMP = 0
+		?PC = 0			; scratch locals, after the variables
+		?TI = 0
+		?TF = 0
+		?TB = 0
+		?INFN = 0
+		?NAMED = 0
+		?FSTART = 0
+		?CODEAT = 0
 		define T_I i
 		define T_F f
 		define T_S s
-		MEMTOP = 0
-		STKBASE = 0
-		GSIZE = 262144		; bytes of GOSUB stack
-		G_SP = 0		; globals: 0 = GOSUB stack pointer, 1 = DATA pointer
+		?MEMTOP = 0
+		?STKBASE = 0
+		?GSIZE = 262144		; bytes of GOSUB stack
+		?G_SP = 0		; globals: 0 = GOSUB stack pointer, 1 = DATA pointer
 
 		; --- encodings
 
@@ -233,18 +233,18 @@ namespace BASIC
 
 		calminstruction all_imports
 			compute NIMP, 0
-			asm	BASIC.operations each_import
-			asm	helpers each_import
+			gbasm	BASIC.operations each_import
+			gbasm	helpers each_import
 		end calminstruction
 
 		; index of every import, in the same order
 		macro number t, op, args, res
 			imp.t.op = NIMP
-			NIMP = NIMP + 1
+			?NIMP = NIMP + 1
 		end macro
 		operations number
 		helpers number
-		NIMPORTS = NIMP
+		?NIMPORTS = NIMP
 
 
 		calminstruction host n
@@ -343,7 +343,7 @@ namespace BASIC
 			local	v
 			call	truth
 			emit	1, 44h
-			out	=dq KONS.id
+			gbout	=dq KONS.id
 		end calminstruction
 
 		calminstruction s.const id
@@ -599,7 +599,7 @@ namespace BASIC
 			emit	1, 0		; unreachable
 		end calminstruction
 
-		calminstruction x.asm &line&
+		calminstruction x.asm id
 			err	'gBASIC: ASM blocks need a native projection'
 		end calminstruction
 
@@ -976,7 +976,7 @@ namespace BASIC
 			check	k
 			jyes	sitem
 			emit	8, 0
-			out	=dq KONS.a
+			gbout	=dq KONS.a
 			jump	inext
 		 sitem: emit	4, 1
 			emit	4, 0

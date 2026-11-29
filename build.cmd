@@ -1,15 +1,17 @@
 @echo off
 rem build.cmd program.gbas [target ...]
-rem	targets: x64 (default), x86, c, wasm, ir -- the first one names the output file,
+rem	targets: x64 (default), x86, c, wasm, ir -- the first one is the output file,
 rem	further ones are written next to it (program.ir, program.c, ...)
-rem	FASMG = directory of the fasmg "core" package
+rem	FASM2 = directory of fasm2, not needed when fasm2 is on the PATH
 setlocal
-if "%FASMG%"=="" set FASMG=C:\git\~tgrysztar\fasmg\core
-set INCLUDE=%~dp0;%FASMG%\examples\x86\include;%INCLUDE%
+rem the full name: started by a quoted bare name, fasm2.cmd does not find itself
+for %%i in (fasm2.cmd) do set TOOL=%%~$PATH:i
+if not "%FASM2%"=="" set TOOL=%FASM2%\fasm2.cmd
+if not exist "%TOOL%" echo fasm2 not found: set FASM2 or add it to the PATH & exit /b 1
+if "%~1"=="" echo usage: build program.gbas [x64^|x86^|c^|wasm^|ir ...] & exit /b 1
+if not exist "%~1" echo %~1 not found & exit /b 1
 set SRC=%~1
 set OUT=%~dpn1
-if "%SRC%"=="" echo usage: build program.gbas [x64^|x86^|c^|wasm^|ir ...] & exit /b 1
-if not exist "%SRC%" echo %SRC% not found & exit /b 1
 set T=%~2
 if "%T%"=="" set T=x64
 set EXT=%T%
@@ -17,8 +19,10 @@ if "%T%"=="x64" set EXT=exe
 if "%T%"=="x86" set EXT=exe
 set OPT=
 :more
-set OPT=%OPT% -i "include 'basic-%T%.g'"
+if not exist "%~dp0basic-%T%.g" echo no target "%T%" & exit /b 1
+rem full paths: the current directory is searched before INCLUDE
+set OPT=%OPT% -i "include '%~dp0basic-%T%.g'"
 shift /2
 set T=%~2
 if not "%T%"=="" goto more
-"%FASMG%\fasmg.exe" -e 5 %OPT% -i "include 'basic.g'" "%SRC%" "%OUT%.%EXT%"
+call "%TOOL%" %OPT% -i "include '%~dp0basic.g'" "%SRC%" "%OUT%.%EXT%"
