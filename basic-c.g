@@ -1,6 +1,6 @@
 ; basic-c.g -- projection: C99 source text, to be compiled with gbasic.h
 ;
-; The evaluation stack becomes three arrays per function, indexed by a depth that is
+; The evaluation stack becomes four arrays per function, indexed by a depth that is
 ; known at assembly time; any optimizing compiler turns them back into registers.
 
 include 'core.g'
@@ -73,6 +73,7 @@ namespace BASIC
 		define RES
 		define T_I i
 		define T_F f
+		define T_D d
 		define T_S s
 		?FNAME = 0
 
@@ -127,7 +128,7 @@ namespace BASIC
 			compute STR, 'v' bappend STR
 		end calminstruction
 
-		iterate <t,k>, i,T_I, f,T_F, s,T_S
+		iterate <t,k>, i,T_I, f,T_F, d,T_D, s,T_S
 			calminstruction t.load id
 				local	s
 				call	cname, id
@@ -204,16 +205,18 @@ namespace BASIC
 			call	push
 		end calminstruction
 
-		calminstruction f.const id
-			local	s
-			call	fbits, id
-			compute s, 'D(0x' bappend STR bappend ')'
-			compute FNAME, s
-			call	slot, T_F, D
-			compute s, STR bappend ' = ' bappend FNAME
-			call	stmt, s
-			call	push
-		end calminstruction
+		iterate <t,k>, f,T_F, d,T_D
+			calminstruction t.const id	; a single is written as the double it equals
+				local	s
+				call	fbits, id
+				compute s, 'D(0x' bappend STR bappend ')'
+				compute FNAME, s
+				call	slot, k, D
+				compute s, STR bappend ' = ' bappend FNAME
+				call	stmt, s
+				call	push
+			end calminstruction
+		end iterate
 
 		calminstruction s.const id
 			local	s
@@ -308,7 +311,7 @@ namespace BASIC
 			call	stmt, s
 		end calminstruction
 
-		iterate <t,k>, f,T_F, s,T_S
+		iterate <t,k>, d,T_D, s,T_S
 			calminstruction t.read
 				local	s
 				call	slot, k, D
@@ -325,13 +328,17 @@ namespace BASIC
 			jyes	i
 			match	=f, t
 			jyes	f
+			match	=d, t
+			jyes	d
 			match	=s, t
 			jyes	s
 			compute STR, 'void'
 			exit
 		     i: compute STR, 'int32_t'
 			exit
-		     f: compute STR, 'double'
+		     f: compute STR, 'float'
+			exit
+		     d: compute STR, 'double'
 			exit
 		     s: compute STR, 'str'
 		end calminstruction
@@ -383,7 +390,7 @@ namespace BASIC
 			jno	go
 			compute s, a
 		    go: call	dec, s
-			compute s, 'int32_t i[' bappend STR bappend ']; double f[' bappend STR bappend ']; str s[' bappend STR bappend ']; int base = gsp'
+			compute s, 'int32_t i[' bappend STR bappend ']; float f[' bappend STR bappend ']; double d[' bappend STR bappend ']; str s[' bappend STR bappend ']; int base = gsp'
 			call	stmt, s
 		end calminstruction
 

@@ -30,21 +30,22 @@ restore ADDONS
 ;	def type, name, argument types (deepest first), result type or "none"
 ; Projections that treat them uniformly instantiate this list.
 macro operations def*
-	iterate t, i,f
+	iterate t, i,f,d
 		iterate op, add,sub,mul
 			def t,op, <t t>, t
 		end iterate
 		def t,neg, t, t
 		def t,abs, t, t
-		def t,sgn, t, i
 		def t,str, t, s
 		def t,drop, t, none
 		def t,print, t, none
 	end iterate
-	iterate t, i,f,s
+	iterate t, i,f,d,s
 		iterate op, eq,ne,lt,le,gt,ge
 			def t,op, <t t>, i
 		end iterate
+	end iterate
+	iterate t, i,d,s
 		def t,input, , t
 	end iterate
 	iterate op, idiv,mod,and,or,xor
@@ -52,15 +53,20 @@ macro operations def*
 	end iterate
 	def i,not, i, i
 	def i,chr, i, s
+	def i,sgn, i, i
 	def f,div, <f f>, f
-	def f,pow, <f f>, f
+	def f,rnd, , f
+	def d,sgn, d, i
+	def d,div, <d d>, d
+	def d,pow, <d d>, d
+	def d,rnd, , d
 	iterate op, int,fix,atn,cos,exp,log,sin,sqr,tan
-		def f,op, f, f
+		def d,op, d, d
 	end iterate
 	def s,add, <s s>, s
 	def s,len, s, i
 	def s,asc, s, i
-	def s,val, s, f
+	def s,val, s, d
 	def s,ucase, s, s
 	def s,lcase, s, s
 	def s,left, <s i>, s
@@ -70,10 +76,12 @@ macro operations def*
 	def s,print, s, none
 	def s,drop, s, none
 	def x,nl, , none
-	def x,i2f, i, f
-	def x,f2i, f, i
-	def x,rnd, , f
-	def x,timer, , f
+	def x,i2d, i, d
+	def x,d2i, d, i
+	def x,f2d, f, d
+	def x,d2f, d, f
+	def x,timer, , d
+	def x,clock, , i
 	def x,randomize, i, none
 	def x,end, , none
 end macro

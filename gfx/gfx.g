@@ -37,7 +37,7 @@ define fn.GPU$?    none : s : g.gpu
 ; ---- statements
 
 define GTYPE
-define TY_F f
+define TY_F d
 define TY_S s
 ?GOPT = 0
 ?G_ONE = 1.0
@@ -74,7 +74,7 @@ calminstruction gfx_default value
 	jyes	done
 	arrange a, KON.NKON
 	publish a:, value
-	gbir	=f.=const NKON
+	gbir	=d.=const NKON
 	compute NKON, NKON+1
   done:
 end calminstruction
@@ -113,7 +113,7 @@ end calminstruction
 
 ; COLOR r, g, b [, alpha]	0..1
 calminstruction stmt.COLOR?
-	arrange GTYPE, =f =f =f
+	arrange GTYPE, =d =d =d
 	call	gfx_args
 	call	gfx_default, G_ONE
 	gbir	=g.=color
@@ -127,7 +127,7 @@ calminstruction stmt.CLS?
 	jyes	black
 	match	=ELSE?, TOK
 	jyes	black
-	arrange GTYPE, =f =f =f
+	arrange GTYPE, =d =d =d
 	call	gfx_args
 	call	gfx_noopt
 	gbir	=g.=cls
@@ -141,7 +141,7 @@ end calminstruction
 
 ; PSET x, y
 calminstruction stmt.PSET?
-	arrange GTYPE, =f =f
+	arrange GTYPE, =d =d
 	call	gfx_args
 	call	gfx_noopt
 	gbir	=g.=pset
@@ -149,7 +149,7 @@ end calminstruction
 
 ; LINE x1, y1, x2, y2 [, width]
 calminstruction stmt.LINE?
-	arrange GTYPE, =f =f =f =f
+	arrange GTYPE, =d =d =d =d
 	call	gfx_args
 	call	gfx_default, G_ONE
 	gbir	=g.=line
@@ -157,7 +157,7 @@ end calminstruction
 
 ; RECT x, y, width, height [, corner radius]
 calminstruction stmt.RECT?
-	arrange GTYPE, =f =f =f =f
+	arrange GTYPE, =d =d =d =d
 	call	gfx_args
 	call	gfx_default, G_ZERO
 	gbir	=g.=rect
@@ -165,7 +165,7 @@ end calminstruction
 
 ; DISC x, y, radius
 calminstruction stmt.DISC?
-	arrange GTYPE, =f =f =f
+	arrange GTYPE, =d =d =d
 	call	gfx_args
 	call	gfx_noopt
 	gbir	=g.=disc
@@ -173,7 +173,7 @@ end calminstruction
 
 ; CIRCLE x, y, radius [, width]
 calminstruction stmt.CIRCLE?
-	arrange GTYPE, =f =f =f
+	arrange GTYPE, =d =d =d
 	call	gfx_args
 	call	gfx_default, G_ONE
 	gbir	=g.=ring
@@ -181,7 +181,7 @@ end calminstruction
 
 ; TRIANGLE x1, y1, x2, y2, x3, y3
 calminstruction stmt.TRIANGLE?
-	arrange GTYPE, =f =f =f =f =f =f
+	arrange GTYPE, =d =d =d =d =d =d
 	call	gfx_args
 	call	gfx_noopt
 	gbir	=g.=triangle

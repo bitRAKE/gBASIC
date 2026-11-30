@@ -1,4 +1,5 @@
 ; functions
+DEFDBL
 PRINT ABS(-3), " ", ABS(2.5), " ", ABS(-2.5), " ", SGN(-4), SGN(0), SGN(9), " ", SGN(-0.5), SGN(0.0), SGN(2.5)
 PRINT INT(2.7), " ", INT(-2.3), " ", FIX(2.7), " ", FIX(-2.7), " ", INT(5), " ", INT(-3.0)
 PRINT SQR(2), " ", SQR(144), " ", EXP(0), " ", EXP(1), " ", LOG(1), " ", LOG(10)

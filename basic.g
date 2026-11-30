@@ -173,8 +173,9 @@ define FN fn
 ?NKON = 0
 ?NPROC = 0
 ?NDATA = 0
-; type of a name without suffix
+; type of a name without suffix, and of a floating point value that nothing else decides
 define DEFTYPE f
+define DEFFLT f
 
 iterate word, THEN,TO,STEP,ELSE,ELSEIF,AND,OR,XOR,NOT,MOD,IS,AS,UNTIL,USING,SHARED
 	res.word? = 1
@@ -399,26 +400,14 @@ calminstruction popB
 	take	BV, EV
 end calminstruction
 
-; top operand becomes code
-calminstruction mat
-	local	a
-	call	popA
-	check	AC
-	jno	done
-	arrange a, KON.NKON
-	publish a:, AV
-	arrange AV, AT.=const NKON
-	compute NKON, NKON+1
-	compute AC, 0
-  done: call	pushA
-end calminstruction
-
-; AV (a float) -> AV rounded to a double
+; AV (a float) -> AV rounded to a double or a single
 ; The assembler computes with 128 bits. That is more than 2*53+2, so for + - * / one
 ; rounding at the end gives exactly the result of double arithmetic. FOK = 0 outside the
 ; range of normal numbers, where the program has to do the operation itself.
 ?FOK = 0
-calminstruction round53
+?FBITS = 53
+?FEXP = 1023
+calminstruction rounded
 	local	v, e, n, m, t, r, s
 	compute FOK, 1
 	check	AV = 0
@@ -430,10 +419,10 @@ calminstruction round53
 	compute s, -1
 	compute v, -v
    pos: compute e, bsr v
-	compute n, 52 - e
-	check	e < -1022
+	compute n, FBITS - 1 - e
+	check	e < 1 - FEXP
 	jno	scale
-	compute n, 1074
+	compute n, FEXP + FBITS - 2
 	compute FOK, 0
  scale: compute m, v shl n
 	compute t, trunc m
@@ -441,12 +430,51 @@ calminstruction round53
 	check	r > 0.5 | (r = 0.5 & t and 1)
 	jno	down
 	compute t, t+1
-  down: check	e > 1023 | (e = 1023 & t = 1 shl 53)
+  down: check	e > FEXP | (e = FEXP & t = 1 shl FBITS)
 	jyes	big
 	compute AV, ((float t) shl (-n)) * s
 	exit
    big: compute FOK, 0
+	compute AV, (1.0 shl (FEXP + 1)) * s
   done:
+end calminstruction
+
+calminstruction round53
+	compute FBITS, 53
+	compute FEXP, 1023
+	call	rounded
+end calminstruction
+
+calminstruction round24
+	compute FBITS, 24
+	compute FEXP, 127
+	call	rounded
+end calminstruction
+
+; constant AV of type AT -> KON.NKON; counting NKON is left to the caller
+calminstruction newkon
+	local	a
+	match	=f, AT
+	jno	fits
+	call	round24
+	check	AV > -1 shl 128 & AV < 1 shl 128
+	jyes	fits
+	compute AV, 0.0
+	gboops	'gBASIC: number is too large for SINGLE'
+  fits: arrange a, KON.NKON
+	publish a:, AV
+end calminstruction
+
+; top operand becomes code
+calminstruction mat
+	call	popA
+	check	AC
+	jno	done
+	call	newkon
+	arrange AV, AT.=const NKON
+	compute NKON, NKON+1
+	compute AC, 0
+  done: call	pushA
 end calminstruction
 
 define WANT
@@ -459,10 +487,22 @@ calminstruction conv			; top operand -> type WANT
 	jyes	bad
 	match	=i, AT
 	jyes	isint
-	match	=f, WANT
-	jyes	done
+	match	=i, WANT
+	jyes	toint
+	arrange t, AT WANT
+	arrange AT, WANT
 	check	AC
-	jno	f2i
+	jyes	done
+	match	=f =d, t
+	jyes	f2d
+	match	=d =f, t
+	jno	done
+	arrange AV, AV | =x.=d2f
+	jump	done
+   f2d: arrange AV, AV | =x.=f2d
+	jump	done
+ toint: check	AC
+	jno	d2i
 	; round to even; a value out of range is left to the program, which reports it
 	compute t, trunc AV
 	compute r, AV - t
@@ -477,18 +517,25 @@ calminstruction conv			; top operand -> type WANT
 	compute AV, t
 	arrange AT, =i
 	jump	done
-  late: call	pushA
+  late: arrange AT, =d
+	call	pushA
 	call	mat
 	call	popA
-   f2i: arrange AV, AV | =x.=f2i
+   d2i: match	=d, AT
+	jyes	wide
+	arrange AV, AV | =x.=f2d
+  wide: arrange AV, AV | =x.=d2i
 	arrange AT, =i
 	jump	done
  isint: match	=i, WANT
 	jyes	done
-	arrange AT, =f
+	arrange AT, WANT
 	check	AC
 	jyes	fold
-	arrange AV, AV | =x.=i2f
+	arrange AV, AV | =x.=i2d
+	match	=d, WANT
+	jyes	done
+	arrange AV, AV | =x.=d2f
 	jump	done
   fold: compute AV, float AV
 	jump	done
@@ -540,6 +587,35 @@ calminstruction unary
 	gboops	'gBASIC: numeric operand expected'
 end calminstruction
 
+; type of a floating point operation on the two top operands -> WANT
+; A constant takes the type of what it is combined with; two integers give DEFFLT.
+calminstruction fltype
+	local	t
+	call	popB
+	call	popA
+	arrange t, AT BT
+	arrange WANT, DEFFLT
+	match	=i =i, t
+	jyes	done
+	arrange WANT, AT
+	match	t =i, t
+	jyes	done
+	arrange WANT, BT
+	match	=i t, t
+	jyes	done
+	check	AC & ~ BC
+	jyes	done
+	arrange WANT, AT
+	check	BC & ~ AC
+	jyes	done
+	match	=d, AT
+	jyes	done
+	arrange WANT, BT
+  done: call	pushA
+	call	pushB
+end calminstruction
+
+define RTYPE
 calminstruction binary
 	local	t, x
 	match	=div, OPR
@@ -570,8 +646,24 @@ calminstruction binary
 	jyes	bad
 	match	=i =i, t
 	jyes	int
- float: arrange WANT, =f
-	jump	go
+ float: call	popB
+	call	popA
+	arrange t, AT BT
+	call	pushA
+	call	pushB
+	match	=s t, t
+	jyes	bad
+	match	t =s, t
+	jyes	bad
+	call	fltype
+	arrange RTYPE, WANT
+	match	=pow, OPR
+	jno	go
+	arrange WANT, =d
+	call	conv2
+	call	popB
+	call	popA
+	jump	code
    int: arrange WANT, =i
     go: call	conv2
 	jump	op
@@ -584,9 +676,7 @@ calminstruction binary
 	jno	code
 	match	=i, WANT
 	jyes	fold
-	match	=f, WANT
-	jno	code
-	match	=pow, OPR
+	match	=s, WANT
 	jyes	code
 	compute x, AV
 	match	=add, OPR
@@ -619,6 +709,8 @@ calminstruction binary
 	arrange AV, AV | BV | WANT.OPR
 	compute AC, 0
 	arrange AT, WANT
+	match	=pow, OPR
+	jyes	power
 	match	=eq, OPR
 	jyes	bool
 	match	=ne, OPR
@@ -638,6 +730,11 @@ calminstruction binary
    bad: call	pushA
 	gboops	'gBASIC: operator does not apply to these operands'
   bool: arrange AT, =i
+	jump	done
+ power: match	=d, RTYPE
+	jyes	done
+	arrange AT, RTYPE
+	arrange AV, AV | =x.=d2f
   done: call	pushA
 	exit
 
@@ -839,17 +936,21 @@ calminstruction usercall
 	compute i, 0
    sig: check	i < n
 	jno	go
-	compute a, (s shr (2*i)) and 3
+	compute a, (s shr (4*i)) and 15
 	compute i, i+1
 	check	a = 1
 	jyes	p_i
 	check	a = 2
 	jyes	p_f
+	check	a = 4
+	jyes	p_d
 	arrange SIG, SIG =s
 	jump	sig
    p_i: arrange SIG, SIG =i
 	jump	sig
    p_f: arrange SIG, SIG =f
+	jump	sig
+   p_d: arrange SIG, SIG =d
 	jump	sig
     go: call	gather
 	match	, CODE
@@ -865,6 +966,9 @@ calminstruction usercall
 	jyes	done
 	arrange VT, =f
 	check	t = 2
+	jyes	done
+	arrange VT, =d
+	check	t = 4
 	jyes	done
 	arrange VT, =s
   done: exit
@@ -925,37 +1029,95 @@ builtin:
 	call	pushA
 	compute NARGS, 3
 	jump	gath
-   opt: match	=n, SIG
+   opt: check	NARGS = 1
 	jno	gath
-	check	NARGS = 1
+	match	=n, SIG
+	jyes	kept
+	match	=m, SIG
+	jyes	math
+	match	=q, SIG
+	jyes	whole
+	match	=v, SIG
 	jno	gath
-	; numeric type of the argument is kept: ABS SGN INT FIX STR$
-	arrange SIG, ET
+	; SGN: an integer, or a double
+	arrange SIG, =i
+	match	=i, ET
+	jyes	signed
+	arrange SIG, =d
+signed: match	=v.r, o
+	arrange o, SIG.r
+	jump	gath
+	; INT and FIX of an integer are the integer
+ whole: match	=i, ET
+	jno	math
+	arrange SIG, =i
+	arrange k, =i
+	arrange o, =x.=nop
+	jump	gath
+	; computed as a double, the result has the type of the argument
+  math: arrange SIG, =d
+	arrange k, =d
+	arrange RTYPE, ET
+	match	=i, RTYPE
+	jno	mtype
+	arrange RTYPE, DEFFLT
+ mtype: match	=f, RTYPE
+	jno	gath
+	arrange k, =f
+	arrange o, o | =x.=d2f
+	jump	gath
+	; numeric type of the argument is kept: ABS STR$
+  kept: arrange SIG, ET
 	match	=s, SIG
 	jno	gath
 	arrange SIG, =i
-  gath: match	=n, k
+  gath: match	=r, k
+	jno	typed
+	arrange k, DEFFLT
+	match	=r.r, o
+	arrange o, DEFFLT.r
+ typed: match	=n, k
 	jno	kind
 	arrange k, SIG
   kind: match	=n.r, o
 	jno	run
 	arrange o, SIG.r
    run: call	gather
-	; INT and FIX of an integer are the integer
-	match	=i.=int, o
-	jyes	pass
-	match	=i.=fix, o
-	jyes	pass
 	match	, CODE
 	jyes	bare
 	arrange AV, CODE | o
 	jump	push
   bare: arrange AV, o
-	jump	push
-  pass: arrange AV, CODE
   push: compute AC, 0
 	arrange AT, k
 	call	pushA
+end calminstruction
+
+; does TOK, a floating point number, have more than seven significant digits? -> AC
+calminstruction digits
+	local	s, i, n, c, k
+	arrange s, TOK
+	stringify s
+	compute n, lengthof s
+	compute i, 0
+	compute k, 0
+  scan: check	i < n
+	jno	done
+	compute c, (s shr (8*i)) and 0FFh
+	compute i, i+1
+	check	c = 'e' | c = 'E'
+	jyes	done
+	check	c >= '0' & c <= '9'
+	jno	scan
+	check	k > 0 | c <> '0'
+	jno	scan
+	compute k, k+1
+	jump	scan
+  done: check	k > 7
+	compute AC, 0
+	jno	few
+	compute AC, 1
+   few:
 end calminstruction
 
 ; parse one expression from the token stream, leaves one operand on the stack
@@ -1010,11 +1172,21 @@ prefix: take	OPP, n
 	jno	missing
 	jump	close_call
 
-number: compute AC, 1
-	compute AV, TOK
-	arrange AT, =f
+number: compute AV, TOK
 	check	AV eqtype 1.0
+	jno	whole
+	arrange AT, DEFFLT
+	match	=d, AT
 	jyes	have
+	check	AV < 1 shl 128 & (AV = 0 | AV > 1.0 shl (-149))
+	jno	wide
+	call	digits
+	check	AC
+	jno	have
+  wide: arrange AT, =d
+	jump	have
+ whole: compute AC, 1
+	arrange AT, =f
 	check	AV > 7FFFFFFFh & AV <= 0FFFFFFFFh
 	jyes	high
 	check	AV > 0FFFFFFFFh
@@ -1032,9 +1204,10 @@ number: compute AC, 1
 	arrange AT, =i
 	jump	have
    big: compute AV, float AV
-	arrange AT, =f
-  have: match	=f, AT
-	jno	exact
+	arrange AT, =d
+  have: compute AC, 1
+	match	=i, AT
+	jyes	exact
 	call	round53
 	check	AV > -1 shl 1024 & AV < 1 shl 1024
 	jyes	exact
@@ -1093,7 +1266,8 @@ noindex:
 	arrange AT, =s
  cnum:	check	AV eqtype 1.0
 	jno	chave
-	arrange AT, =f
+	arrange AT, CON.NAME?.=type
+	transform AT
  chave: call	pushA
 	call	next
 	jump	operator
@@ -1326,27 +1500,30 @@ end calminstruction
 ; ---- builtin functions ---------------------------------------------------------
 ;	define fn.NAME? parameters : result : operation
 ;	n = any numeric type, kept; n.op = operation on that type
+;	m = floating point of the argument's type, computed as a double; q = the same, but an
+;	integer stays as it is; v = integer or double; r = the default floating point type
 
 define fn.ABS?	 n : n : n.abs
-define fn.SGN?	 n : i : n.sgn
-define fn.INT?	 n : n : n.int
-define fn.FIX?	 n : n : n.fix
-define fn.ATN?	 f : f : f.atn
-define fn.COS?	 f : f : f.cos
-define fn.EXP?	 f : f : f.exp
-define fn.LOG?	 f : f : f.log
-define fn.SIN?	 f : f : f.sin
-define fn.SQR?	 f : f : f.sqr
-define fn.TAN?	 f : f : f.tan
-define fn.RND?	 none : f : x.rnd
-define fn.TIMER? none : f : x.timer
+define fn.STR$?  n : s : n.str
+define fn.SGN?	 v : i : v.sgn
+define fn.INT?	 q : d : d.int
+define fn.FIX?	 q : d : d.fix
+define fn.ATN?	 m : d : d.atn
+define fn.COS?	 m : d : d.cos
+define fn.EXP?	 m : d : d.exp
+define fn.LOG?	 m : d : d.log
+define fn.SIN?	 m : d : d.sin
+define fn.SQR?	 m : d : d.sqr
+define fn.TAN?	 m : d : d.tan
+define fn.RND?	 none : r : r.rnd
+define fn.TIMER? none : d : x.timer
 define fn.CINT?  i : i : x.nop
-define fn.CDBL?  f : f : x.nop
+define fn.CSNG?  f : f : x.nop
+define fn.CDBL?  d : d : x.nop
 define fn.LEN?	 s : i : s.len
 define fn.ASC?	 s : i : s.asc
-define fn.VAL?	 s : f : s.val
+define fn.VAL?	 s : d : s.val
 define fn.CHR$?  i : s : i.chr
-define fn.STR$?  n : s : n.str
 define fn.LEFT$? s i : s : s.left
 define fn.RIGHT$? s i : s : s.right
 define fn.MID$?  s i i : s : s.mid
@@ -1511,8 +1688,13 @@ calminstruction stmt.INPUT?
 	call	next
   vars: call	lvalue
 	call	lvindex
+	match	=f, LVT
+	jyes	single
 	gbir	LVT.=input
-	call	lvstore
+	jump	fill
+single: gbir	=d.=input
+	gbir	=x.=d2f
+  fill: call	lvstore
 	match	=,, TOK
 	jno	done
 	call	next
@@ -1538,6 +1720,8 @@ calminstruction stmt.SWAP?
 	match	=i =i, VT
 	jyes	ok
 	match	=f =f, VT
+	jyes	ok
+	match	=d =d, VT
 	jyes	ok
 	match	=s =s, VT
 	jyes	ok
@@ -1568,6 +1752,8 @@ calminstruction stmt.CONST?
 	jno	notconst
 	arrange a, CON.NAME?
 	publish a, AV
+	arrange a, CON.NAME?.=type
+	publish a, AT
 	match	=,, TOK
 	jno	done
 	call	next
@@ -1579,7 +1765,7 @@ notconst:
   done:
 end calminstruction
 
-; AS INTEGER | DOUBLE | STRING -> VT
+; AS INTEGER | SINGLE | DOUBLE | STRING -> VT
 calminstruction astype
 	match	=AS?, TOK
 	jno	done
@@ -1588,12 +1774,15 @@ calminstruction astype
 	match	=INTEGER?, TOK
 	jyes	ok
 	arrange VT, =f
+	match	=SINGLE?, TOK
+	jyes	ok
+	arrange VT, =d
 	match	=DOUBLE?, TOK
 	jyes	ok
 	arrange VT, =s
 	match	=STRING?, TOK
 	jyes	ok
-	gboops	'gBASIC: INTEGER, DOUBLE or STRING expected after AS'
+	gboops	'gBASIC: INTEGER, SINGLE, DOUBLE or STRING expected after AS'
     ok: call	next
   done:
 end calminstruction
@@ -1708,8 +1897,14 @@ calminstruction stmt.DEFINT?
 	arrange DEFTYPE, =i
 end calminstruction
 
-calminstruction stmt.DEFDBL?
+calminstruction stmt.DEFSNG?
 	arrange DEFTYPE, =f
+	arrange DEFFLT, =f
+end calminstruction
+
+calminstruction stmt.DEFDBL?
+	arrange DEFTYPE, =d
+	arrange DEFFLT, =d
 end calminstruction
 
 ; --- IF: frame  IF next end   (IF1 = single line)
@@ -1969,8 +2164,7 @@ calminstruction stmt.FOR?
  known: check	AV >= 0
 	jyes	pos
 	compute sgn, 2
-   pos: arrange a, KON.NKON
-	publish a:, AV
+   pos: call	newkon
 	compute stp, NKON
 	compute NKON, NKON+1
  ready: gbir	t.=store v
@@ -2372,8 +2566,8 @@ calminstruction stmt.DATA?
 	match	=s, AT
 	jyes	have
 	compute t, 0
-	match	=f, AT
-	jyes	have
+	match	=i, AT
+	jno	have
 	compute AV, float AV
   have: arrange a, KON.NKON
 	publish a:, AV
@@ -2396,10 +2590,14 @@ calminstruction stmt.READ?
 	call	lvindex
 	match	=s, LVT
 	jyes	str
-	gbir	=f.=read
-	match	=f, LVT
+	gbir	=d.=read
+	match	=d, LVT
 	jyes	put_it
-	gbir	=x.=f2i
+	match	=f, LVT
+	jyes	single
+	gbir	=x.=d2i
+	jump	put_it
+single: gbir	=x.=d2f
 	jump	put_it
    str: gbir	=s.=read
 put_it: call	lvstore
@@ -2429,8 +2627,7 @@ calminstruction stmt.RANDOMIZE?
 	call	expr_int
 	gbir	=x.=randomize
 	exit
-  time: gbir	=x.=timer
-	gbir	=x.=f2i
+  time: gbir	=x.=clock
 	gbir	=x.=randomize
 end calminstruction
 
@@ -2444,6 +2641,9 @@ calminstruction typecode		; VT -> AV
 	jyes	done
 	compute AV, 2
 	match	=f, VT
+	jyes	done
+	compute AV, 4
+	match	=d, VT
 	jyes	done
 	compute AV, 3
   done:
@@ -2486,7 +2686,7 @@ calminstruction procedure
 	call	astype
 	call	newsym
 	call	typecode
-	compute sig, sig + AV shl (2*n)
+	compute sig, sig + AV shl (4*n)
 	compute n, n+1
 	arrange a, SYM.VID.=param
 	publish a, n

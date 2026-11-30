@@ -60,7 +60,8 @@ static int s_cmp(str a, str b) {
 #define CMP(op, c) \
 	static int32_t s_##op(str a, str b) { return -(s_cmp(a, b) c 0); } \
 	static int32_t i_##op(int32_t a, int32_t b) { return -(a c b); } \
-	static int32_t f_##op(double a, double b) { return -(a c b); }
+	static int32_t f_##op(float a, float b) { return -(a c b); } \
+	static int32_t d_##op(double a, double b) { return -(a c b); }
 CMP(eq, ==) CMP(ne, !=) CMP(lt, <) CMP(le, <=) CMP(gt, >) CMP(ge, >=)
 
 static int32_t s_len(str s) { int n = s_n(s); s_drop(s); return n; }
@@ -90,20 +91,17 @@ static str s_ucase(str s) { return s_case(s, 'a', 'z'); }
 static str s_lcase(str s) { return s_case(s, 'A', 'Z'); }
 static str i_chr(int32_t n) { char c = (char)n; if (n < 0 || n > 65535) fail("Illegal function call"); return s_new(&c, 1); }
 
-/* numbers as VarBstrFromR8 writes them: 15 digits, fixed notation while it needs
-   at most 15 digits before or after the point */
-static void fmt(double v, char *o) {
-	char b[40], g[20]; int n = 0, x, i, neg = v < 0;
-	if (!isfinite(v)) fail("Overflow");
-	if (v == 0) { strcpy(o, "0"); return; }
-	sprintf(b, "%.14e", fabs(v));
+/* numbers as VarBstrFromR8 and VarBstrFromR4 write them: 15 or 7 digits, fixed notation
+   while it needs at most that many digits before or after the point */
+static void put(double v, char *o, const char *b, int digits) {	/* b = digits of |v| as %e writes them */
+	char g[20]; int n = 0, x, i;
+	if (v < 0) *o++ = '-';
 	x = atoi(strchr(b, 'e') + 1);
 	g[n++] = b[0];
-	for (i = 2; i < 16; i++) g[n++] = b[i];
+	for (i = 2; i <= digits; i++) g[n++] = b[i];
 	while (n > 1 && g[n - 1] == '0') n--;
 	g[n] = 0;
-	if (neg) *o++ = '-';
-	if (x >= 15 || n - 1 - x > 15 && x < 0) {
+	if (x >= digits || n - 1 - x > digits && x < 0) {
 		*o++ = g[0];
 		if (n > 1) o += sprintf(o, ".%s", g + 1);
 		sprintf(o, "E%c%02d", x < 0 ? '-' : '+', abs(x));
@@ -116,7 +114,31 @@ static void fmt(double v, char *o) {
 		if (n > x + 1) { *o++ = '.'; strcpy(o, g + x + 1); } else *o = 0;
 	}
 }
-static str f_str(double v) { char b[64]; fmt(v, b); return s_new(b, (int)strlen(b)); }
+static void dfmt(double v, char *o) {
+	char b[40];
+	if (!isfinite(v)) fail("Overflow");
+	if (v == 0) { strcpy(o, "0"); return; }
+	sprintf(b, "%.14e", fabs(v));
+	put(v, o, b, 15);
+}
+static void ffmt(float v, char *o) {	/* a tie is rounded up, and singles do meet them */
+	char b[60], c[80]; int i;
+	if (!isfinite(v)) fail("Overflow");
+	if (v == 0) { strcpy(o, "0"); return; }
+	sprintf(b, "%.40e", fabs((double)v));
+	if (b[8] >= '5') {
+		for (i = 7; i >= 0 && (i == 1 || b[i] == '9'); i--) if (i != 1) b[i] = '0';
+		if (i >= 0) b[i]++;
+		else {			/* 9.999999 -> 10 */
+			sprintf(c, "1.0000000e%d", atoi(strchr(b, 'e') + 1) + 1);
+			put(v, o, c, 7);
+			return;
+		}
+	}
+	put(v, o, b, 7);
+}
+static str f_str(float v) { char b[64]; ffmt(v, b); return s_new(b, (int)strlen(b)); }
+static str d_str(double v) { char b[64]; dfmt(v, b); return s_new(b, (int)strlen(b)); }
 static str i_str(int32_t v) { char b[16]; sprintf(b, "%d", v); return s_new(b, (int)strlen(b)); }
 static double s_val(str s) {
 	char b[160]; const char *p = s ? s->d : ""; int n = 0, k = 0; double r;
@@ -137,10 +159,12 @@ static double s_val(str s) {
 
 static void s_print(str s) { if (s) fwrite(s->d, 1, s->len, stdout); s_drop(s); }
 static void i_print(int32_t v) { printf("%d", v); }
-static void f_print(double v) { char b[64]; fmt(v, b); fputs(b, stdout); }
+static void f_print(float v) { char b[64]; ffmt(v, b); fputs(b, stdout); }
+static void d_print(double v) { char b[64]; dfmt(v, b); fputs(b, stdout); }
 static void x_nl(void) { putchar('\n'); }
 static void i_drop(int32_t v) { (void)v; }
-static void f_drop(double v) { (void)v; }
+static void f_drop(float v) { (void)v; }
+static void d_drop(double v) { (void)v; }
 static void x_end(void) { fflush(stdout); exit(0); }
 
 static str s_input(void) {
@@ -166,40 +190,47 @@ static int32_t i_idiv(int32_t a, int32_t b) { if (!b) fail("Division by zero"); 
 static int32_t i_mod(int32_t a, int32_t b) { if (!b) fail("Division by zero"); return b == -1 ? 0 : a % b; }
 static void bound(int32_t i, int32_t n) { if ((uint32_t)i > (uint32_t)n) fail("Subscript out of range"); }
 
-static double f_add(double a, double b) { return a + b; }
-static double f_sub(double a, double b) { return a - b; }
-static double f_mul(double a, double b) { return a * b; }
-static double f_div(double a, double b) { if (b == 0) fail("Division by zero"); return a / b; }
-static double f_neg(double a) { return -a; }
-static double f_abs(double a) { return fabs(a); }
-static int32_t f_sgn(double a) { return (a > 0) - (a < 0); }
-static double f_int(double a) { return floor(a); }
-static double f_fix(double a) { return trunc(a); }
-static double f_atn(double a) { return atan(a); }
-static double f_exp(double a) { return exp(a); }
-static double f_log(double a) { if (!(a > 0)) fail("Illegal function call"); return log(a); }
-static double f_sqr(double a) { if (a < 0) fail("Illegal function call"); return sqrt(a); }
+#define FLOATS(t, T) \
+	static T t##_add(T a, T b) { return a + b; } \
+	static T t##_sub(T a, T b) { return a - b; } \
+	static T t##_mul(T a, T b) { return a * b; } \
+	static T t##_div(T a, T b) { if (b == 0) fail("Division by zero"); return a / b; } \
+	static T t##_neg(T a) { return -a; } \
+	static T t##_abs(T a) { return a < 0 ? -a : a; }
+FLOATS(f, float) FLOATS(d, double)
+static int32_t d_sgn(double a) { return (a > 0) - (a < 0); }
+static double d_int(double a) { return floor(a); }
+static double d_fix(double a) { return trunc(a); }
+static double d_atn(double a) { return atan(a); }
+static double d_exp(double a) { return exp(a); }
+static double d_log(double a) { if (!(a > 0)) fail("Illegal function call"); return log(a); }
+static double d_sqr(double a) { if (a < 0) fail("Illegal function call"); return sqrt(a); }
 static double far_(double a) { if (!(fabs(a) < 9223372036854775808.0)) fail("Illegal function call"); return a; }
-static double f_sin(double a) { return sin(far_(a)); }
-static double f_cos(double a) { return cos(far_(a)); }
-static double f_tan(double a) { return tan(far_(a)); }
-static double f_pow(double a, double b) {
+static double d_sin(double a) { return sin(far_(a)); }
+static double d_cos(double a) { return cos(far_(a)); }
+static double d_tan(double a) { return tan(far_(a)); }
+static double d_pow(double a, double b) {
 	if (a == 0 && b < 0) fail("Division by zero");
 	if (a < 0 && b != floor(b)) fail("Illegal function call");
 	return pow(a, b);
 }
-static double x_i2f(int32_t a) { return a; }
-static int32_t x_f2i(double a) {
+static double x_i2d(int32_t a) { return a; }
+static double x_f2d(float a) { return a; }
+static float x_d2f(double a) { return (float)a; }
+static int32_t x_d2i(double a) {
 	a = nearbyint(a);
 	if (!(a >= -2147483648.0 && a <= 2147483647.0)) fail("Overflow");
 	return (int32_t)a;
 }
-static double f_input(void) { return s_val(s_input()); }
-static int32_t i_input(void) { return x_f2i(f_input()); }
+static double d_input(void) { return s_val(s_input()); }
+static int32_t i_input(void) { return x_d2i(d_input()); }
 
 static uint32_t seed = 327680;
-static double x_rnd(void) { seed = seed * 1664525u + 1013904223u; return (seed >> 1) / 2147483648.0; }
+static uint32_t x_rnd(void) { return seed = seed * 1664525u + 1013904223u; }
+static double d_rnd(void) { return (x_rnd() >> 1) / 2147483648.0; }
+static float f_rnd(void) { return (x_rnd() >> 8) / 16777216.0f; }
 static void x_randomize(int32_t n) { seed = (uint32_t)n; }
+static int32_t x_clock(void) { return (int32_t)time(0); }
 static double x_timer(void) { return (double)clock() / CLOCKS_PER_SEC; }
 
 /* GOSUB */
@@ -209,7 +240,7 @@ static int gosub_pop(int base) { if (gsp == base) fail("RETURN without GOSUB"); 
 
 #else
 
-static double f_read(void) {
+static double d_read(void) {
 	if (data[dptr].tag) fail(data[dptr].tag == 1 ? "Type mismatch in DATA" : "Out of DATA");
 	return D(data[dptr++].bits);
 }

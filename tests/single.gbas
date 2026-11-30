@@ -1,0 +1,35 @@
+; singles: every operation is rounded to 24 bits, seven digits are printed
+x = 0.1 : y = 0.2 : z = 3
+PRINT x + y, " ", x + y = 0.3, " ", x * 3, " ", x * z = 0.3, " ", 1 / z, " ", 1 / z * z = 1, " ", x - y - 1 / (x + 1)
+PRINT 16777216 + z, " ", 16777217 + x, " ", 1e30 * x, " ", 3.4e38, " ", 1.401298e-45, " ", -z / 7
+DIM d AS DOUBLE : d = 0.1
+PRINT d, " ", d + x, " ", d * 3, " ", 1 / d, " ", d = 0.1, x = 0.1, d = x, " ", CDBL(x), " ", CSNG(d) = x, " ", CDBL(1) / 3
+; a constant takes the type of what it meets; alone, more than seven digits make a double
+PRINT 1 / 3, " ", 3.14159265358979, " ", 3.14159, " ", x + 3.14159265358979, " ", d + 3.14159265358979, " ", 1e100, " ", 2147483648
+CONST PI = 3.14159265358979, THIRD = 1 / 3
+PRINT PI, " ", THIRD, " ", PI * x, " ", PI * d, " ", THIRD * 3 = 1
+n% = 7 : PRINT n% / 2, " ", n% / 3, " ", n% * 0.5, " ", n% + x, " ", n% + d, " ", n% ** 2, " ", 2 ** 0.5, " ", d ** 2, " ", -x ** 2
+PRINT SIN(1), " ", SIN(x), " ", SIN(d), " ", SQR(2), " ", SQR(d), " ", EXP(1), " ", ATN(1) * 4, " ", LOG(z), " ", INT(x * 25), INT(-2.5), FIX(-2.5), INT(n%), " ", ABS(-x), ABS(-n%), SGN(-x), SGN(d), SGN(-n%)
+FOR i = 0 TO 1 STEP 0.25 : PRINT i, " ", : NEXT : PRINT i
+FOR i = 1 TO 0 STEP -x * 4 : PRINT i, " ", : NEXT : PRINT i
+i% = x * 25 : PRINT i%, " ", : i% = d * 35 : PRINT i%, " ", CINT(x * 45)
+DATA 0.1, 2, 3.5, "0.7"
+DIM e AS DOUBLE, m(3), w(1) AS DOUBLE
+READ a, b%, e, t$ : PRINT a, " ", a = x, " ", b%, " ", e, " ", VAL(t$), " ", STR$(x), " ", STR$(d / 3), " ", STR$(x / 3)
+m(1) = x : m(2) = d : w(1) = x : w(0) = d : PRINT m(1), " ", m(1) = m(2), " ", w(1), " ", w(0), " ", m(0)
+SWAP x, y : PRINT x, " ", y, " ", half(x, d), " ", wide(x), " ", both(x, x, 1, d)
+PRINT (x + y) * (x - y) / (x * y + 1) - (y / x), " ", x + (x + (x + (x + (x + (x + y))))), " ", (x < y) + (x > d) * 2, " ", 2 * x - (d - x)
+; ties are rounded up when they are printed
+a = 1234566.5 : b = 8388606.5 : c = 1000000.5 : PRINT a, " ", b, " ", c, " ", 131072.25, " ", 67108864 + x, " ", 999999.95, " ", 9999999.5
+PRINT 1e-4, " ", 1e-7, " ", 1.5e-7, " ", 1.234567e-3, " ", 0.1234567, " ", 1e6, " ", 9999999, " ", 1e7, " ", 1.5e-6, " ", -0.5, " ", 1.25e-6
+RANDOMIZE 1 : r = RND : h = 0 : l = 1
+FOR i% = 1 TO 2000 : q = RND : IF q > h THEN h = q
+IF q < l THEN l = q
+NEXT : PRINT r, " ", h < 1, l >= 0, h > 0.99, l < 0.01, " ", INT(RND * 1000)
+u = 1e38 : u = u * 10 : IF u > 3e38 THEN PRINT "infinite"
+DEFDBL : v = 1 / 3 : PRINT v, " ", 1 / 3, " ", SIN(1), " ", 0.1 + 0.2
+DEFSNG : s = 1 / 3 : PRINT s, " ", v, " ", s = v
+END
+FUNCTION half(a, b AS DOUBLE) : RETURN (a + b) / 2 : END FUNCTION
+FUNCTION wide(a) AS DOUBLE : RETURN a / 3 : END FUNCTION
+FUNCTION both(a AS DOUBLE, b, c%, e AS DOUBLE) : both = a + b * 2 + c% * 4 + e * 8 : END FUNCTION

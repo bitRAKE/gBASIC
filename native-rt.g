@@ -107,6 +107,10 @@ macro native.program_start
 	api	SetConsoleOutputCP, 65001
 	fninit
 	fldcw	[run.cw53]
+	if used run.timer
+		api	QueryPerformanceFrequency, addr run.frequency
+		api	QueryPerformanceCounter, addr run.start
+	end if
 	if used run.dptr
 		lea	wax,[run.data]
 		mov	[run.dptr],wax
@@ -118,8 +122,8 @@ end macro
 
 ; do symbol, file, functions -- an add-on redefines this and calls the previous one
 macro native.libraries do
-	do KERNEL32, 'KERNEL32.DLL', GetStdHandle,WriteFile,ReadFile,ExitProcess,GetTickCount,SetConsoleOutputCP,WideCharToMultiByte,MultiByteToWideChar
-	do OLEAUT32, 'OLEAUT32.DLL', SysAllocStringLen,SysFreeString,VarBstrCat,VarBstrFromR8,VarBstrFromI4,VarR8FromStr
+	do KERNEL32, 'KERNEL32.DLL', GetStdHandle,WriteFile,ReadFile,ExitProcess,GetTickCount,QueryPerformanceCounter,QueryPerformanceFrequency,SetConsoleOutputCP,WideCharToMultiByte,MultiByteToWideChar
+	do OLEAUT32, 'OLEAUT32.DLL', SysAllocStringLen,SysFreeString,VarBstrCat,VarBstrFromR4,VarBstrFromR8,VarBstrFromI4,VarR8FromStr
 end macro
 
 macro native.imports
@@ -182,6 +186,10 @@ macro native.data_fixed
 	run.hout: rb 8
 	run.hin: rb 8
 	run.dptr: rb 8
+	if used run.timer
+		run.frequency: rb 8
+		run.start: rb 8
+	end if
 	run.outbuf rb 8192
 	if used run.inbuf
 		run.inbuf rb 4096
@@ -315,6 +323,11 @@ macro native.runtime
 
 	routine print_f
 		call	run.fstr
+		jmp	run.print_s
+	endr
+
+	routine print_d
+		call	run.dstr
 		jmp	run.print_s
 	endr
 
@@ -582,6 +595,34 @@ macro native.runtime
 
 	routine fstr
 		frame
+		fldz
+		faddp	st1,st0
+		fstp	dword [wbp-16]
+		mov	eax,[wbp-16]
+		mov	ecx,eax
+		and	ecx,7F800000h
+		cmp	ecx,7F800000h
+		je	run.err_overflow
+		if BITS = 64
+			db	66h,0Fh,6Eh,0C0h	; movd xmm0,eax
+			mov	edx,409h
+			mov	r8d,80000000h
+			lea	r9,[rbp-8]
+			call	[imp.VarBstrFromR4]
+		else
+			lea	edx,[ebp-8]
+			push	edx
+			push	80000000h
+			push	409h
+			push	eax
+			call	[imp.VarBstrFromR4]
+		end if
+		mov	wax,[wbp-8]
+		unframe
+	endr
+
+	routine dstr
+		frame
 		fldz			; -0 + 0 = 0: the two versions of OLEAUT32 disagree about -0
 		faddp	st1,st0
 		fstp	qword [wbp-16]
@@ -743,7 +784,7 @@ macro native.runtime
 		unframe
 	endr
 
-	routine input_f
+	routine input_d
 		call	run.input_s
 		jmp	run.val
 	endr
@@ -751,11 +792,11 @@ macro native.runtime
 	routine input_i
 		call	run.input_s
 		call	run.val
-		jmp	run.f2i
+		jmp	run.d2i
 	endr
 
 	; ---- DATA
-	routine read_f
+	routine read_d
 		mov	wcx,[run.dptr]
 		cmp	dword [wcx],1
 		je	run.err_type
@@ -806,13 +847,13 @@ macro native.runtime
 	; ---- floating point
 	align 8
 	run.k31 dq 4.656612873077392578125e-10	; 2^-31
-	run.k1000 dd 1000
+	run.k24 dd 5.9604644775390625e-8	; 2^-24
 	run.cw53 dw 027Fh		; 53-bit precision: results agree with stored doubles
 	run.cw64 dw 037Fh		; 64-bit precision inside EXP and **
 	run.cwfloor dw 067Fh
 	run.cwtrunc dw 0E7Fh
 
-	routine f2i			; round to even, range checked
+	routine d2i			; round to even, range checked
 		sub	wsp,8
 		fistp	qword [wsp]
 		mov	eax,[wsp]
@@ -1003,6 +1044,11 @@ macro native.runtime
 		imul	eax,[run.seed],1664525
 		add	eax,1013904223
 		mov	[run.seed],eax
+		retn
+	endr
+
+	routine rnd_d
+		call	run.rnd
 		shr	eax,1
 		push	wax
 		fild	dword [wsp]
@@ -1011,13 +1057,30 @@ macro native.runtime
 		retn
 	endr
 
-	routine timer
+	routine rnd_f			; the same number, cut off after 24 bits: never 1
+		call	run.rnd
+		shr	eax,8
+		push	wax
+		fild	dword [wsp]
+		fmul	dword [run.k24]
+		pop	wax
+		retn
+	endr
+
+	routine timer			; seconds since the program was started
+		frame
+		api	QueryPerformanceCounter, addr wbp-8
+		fild	qword [wbp-8]
+		fild	qword [run.start]
+		fsubp	st1,st0
+		fild	qword [run.frequency]
+		fdivp	st1,st0
+		unframe
+	endr
+
+	routine clock
 		frame
 		api	GetTickCount
-		mov	[wbp-8],eax
-		mov	dword [wbp-4],0
-		fild	qword [wbp-8]
-		fidiv	dword [run.k1000]
 		unframe
 	endr
 

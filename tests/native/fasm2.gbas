@@ -1,4 +1,5 @@
 ; fasm2: needs its language layer -- @@, times, irps, SSE/AVX, dup, labelled data
+DEFDBL
 DIM f(3), n%, t%
 FOR i = 0 TO 3 : f(i) = i + 0.5 : NEXT
 ASM

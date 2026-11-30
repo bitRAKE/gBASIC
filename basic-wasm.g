@@ -67,6 +67,7 @@ namespace BASIC
 		?PC = 0			; scratch locals, after the variables
 		?TI = 0
 		?TF = 0
+		?TD = 0
 		?TB = 0
 		?INFN = 0
 		?NAMED = 0
@@ -161,9 +162,13 @@ namespace BASIC
 		calminstruction valtype t
 			match	=f, t
 			jyes	f
+			match	=d, t
+			jyes	d
 			emit	1, 7Fh
 			exit
-		     f: emit	1, 7Ch
+		     f: emit	1, 7Dh
+			exit
+		     d: emit	1, 7Ch
 		end calminstruction
 
 		; --- imported functions: the plain operations plus a few helpers
@@ -226,7 +231,7 @@ namespace BASIC
 		macro helpers def
 			def s,const, <i i>, s
 			def s,dup, s, s
-			def f,read, i, f
+			def d,read, i, d
 			def s,read, i, s
 			def x,error, i, none
 		end macro
@@ -283,7 +288,8 @@ namespace BASIC
 		operations imported
 
 		iterate <name,code>, i.add,6Ah, i.sub,6Bh, i.mul,6Ch, i.and,71h, i.or,72h, i.xor,73h, \
-				f.add,0A0h, f.sub,0A1h, f.mul,0A2h, f.neg,9Ah, f.abs,99h, f.int,9Ch, f.fix,9Dh, x.i2f,0B7h
+				f.add,92h, f.sub,93h, f.mul,94h, f.neg,8Ch, f.abs,8Bh, x.f2d,0BBh, x.d2f,0B6h,		\
+				d.add,0A0h, d.sub,0A1h, d.mul,0A2h, d.neg,9Ah, d.abs,99h, d.int,9Ch, d.fix,9Dh, x.i2d,0B7h
 			calminstruction name
 				call	truth
 				emit	1, code
@@ -291,7 +297,8 @@ namespace BASIC
 		end iterate
 
 		iterate <name,code>, i.eq,46h, i.ne,47h, i.lt,48h, i.gt,4Ah, i.le,4Ch, i.ge,4Eh, \
-				f.eq,61h, f.ne,62h, f.lt,63h, f.gt,64h, f.le,65h, f.ge,66h
+				f.eq,5Bh, f.ne,5Ch, f.lt,5Dh, f.gt,5Eh, f.le,5Fh, f.ge,60h,			\
+				d.eq,61h, d.ne,62h, d.lt,63h, d.gt,64h, d.le,65h, d.ge,66h
 			calminstruction name
 				call	truth
 				emit	1, code
@@ -312,18 +319,19 @@ namespace BASIC
 		  flip: emit	1, 45h		; i32.eqz
 		end calminstruction
 
-		calminstruction f.div
-			call	lset, TF
-			call	lget, TF
-			emit	1, 44h
-			emit	8, 0
-			emit	1, 61h
-			emit	2, 4004h	; if
-			call	error, E_ZERO
-			emit	1, 0Bh
-			call	lget, TF
-			emit	1, 0A3h
-		end calminstruction
+		iterate <t,tmp,load,size,equal,divide>, f,TF,43h,4,5Bh,95h, d,TD,44h,8,61h,0A3h
+			calminstruction t.div
+				call	ltee, tmp
+				emit	1, load
+				emit	size, 0
+				emit	1, equal
+				emit	2, 4004h	; if
+				call	error, E_ZERO
+				emit	1, 0Bh
+				call	lget, tmp
+				emit	1, divide
+			end calminstruction
+		end iterate
 
 		calminstruction x.bound n
 			call	truth
@@ -345,6 +353,13 @@ namespace BASIC
 		end calminstruction
 
 		calminstruction f.const id
+			local	v
+			call	truth
+			emit	1, 43h
+			gbout	=dd KONS.id
+		end calminstruction
+
+		calminstruction d.const id
 			local	v
 			call	truth
 			emit	1, 44h
@@ -395,7 +410,7 @@ namespace BASIC
 			call	lset, a
 		end calminstruction
 
-		iterate t, i,f
+		iterate t, i,f,d
 			calminstruction t.load id
 				call	truth
 				call	rd, id
@@ -439,6 +454,12 @@ namespace BASIC
 		end calminstruction
 
 		calminstruction f.aload id
+			call	scaled, FOUR
+			emit	1, 2Ah
+			call	memarg, id, TWO
+		end calminstruction
+
+		calminstruction d.aload id
 			call	scaled, EIGHT
 			emit	1, 2Bh
 			call	memarg, id, THREE
@@ -462,8 +483,16 @@ namespace BASIC
 
 		calminstruction f.astore id
 			call	lset, TF
-			call	scaled, EIGHT
+			call	scaled, FOUR
 			call	lget, TF
+			emit	1, 38h
+			call	memarg, id, TWO
+		end calminstruction
+
+		calminstruction d.astore id
+			call	lset, TD
+			call	scaled, EIGHT
+			call	lget, TD
 			emit	1, 39h
 			call	memarg, id, THREE
 		end calminstruction
@@ -483,7 +512,7 @@ namespace BASIC
 
 		; --- DATA: entries of 16 bytes, read by the host
 
-		iterate t, f,s
+		iterate t, d,s
 			calminstruction t.read
 				call	gget, ONE
 				call	host, imp.t.read
@@ -666,7 +695,8 @@ namespace BASIC
 			compute TI, PC+1
 			compute TB, PC+2
 			compute TF, PC+3
-			compute t, n+4
+			compute TD, PC+4
+			compute t, n+5
 			call	u, t		; one declaration per local
 			check	id
 			jno	scratch
@@ -686,7 +716,7 @@ namespace BASIC
 		 dnext: compute i, i+1
 			jump	decl
 		scratch:
-			emit	8, 7C017F017F017F01h	; pc, ti, tb: i32, tf: f64
+			emit	10, 7C017D017F017F017F01h	; pc, ti, tb: i32, tf: f32, td: f64
 			call	gget, G_SP
 			call	lset, TB
 			emit	2, 4003h		; loop
@@ -919,9 +949,14 @@ namespace BASIC
 			emit	1, 1
 			match	=f, a
 			jyes	gf
+			match	=d, a
+			jyes	gd
 			emit	2, 41h
 			jump	gend
-		    gf: emit	1, 44h
+		    gf: emit	1, 43h
+			emit	4, 0
+			jump	gend
+		    gd: emit	1, 44h
 			emit	8, 0
 		  gend: emit	1, 0Bh
 		 gnext: compute i, i+1

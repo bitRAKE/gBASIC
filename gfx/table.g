@@ -13,14 +13,14 @@ define ADDONS 'gfx/gfx.g'
 
 macro gfx_operations def*
 	def g,screen, <i i s>, none
-	def g,color, <f f f f>, none
-	def g,cls, <f f f>, none
-	def g,pset, <f f>, none
-	def g,line, <f f f f f>, none
-	def g,rect, <f f f f f>, none
-	def g,disc, <f f f>, none
-	def g,ring, <f f f f>, none
-	def g,triangle, <f f f f f f>, none
+	def g,color, <d d d d>, none
+	def g,cls, <d d d>, none
+	def g,pset, <d d>, none
+	def g,line, <d d d d d>, none
+	def g,rect, <d d d d d>, none
+	def g,disc, <d d d>, none
+	def g,ring, <d d d d>, none
+	def g,triangle, <d d d d d d>, none
 	def g,flip, , none
 	def g,point, <i i>, i
 	def g,key, i, i

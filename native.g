@@ -11,6 +11,10 @@
 ;	integers  32 bits, EAX		one machine word when spilled
 ;	doubles   x87, ST0		eight bytes when spilled; never more than one or
 ;					two FPU registers in use, so calls are always safe
+;	singles   x87, ST0		one machine word when spilled. The x87 computes with 53
+;					bits, more than 2*24+2: rounding each result again gives
+;					exactly the single. A store does that by itself, so it
+;					is put off until something else looks (UNR)
 ;	strings   owned BSTR, WAX	a load copies, a consumer frees
 
 include 'core.g'
@@ -25,7 +29,7 @@ namespace native
 define ext 'exe'
 ?W = BITS/8
 
-iterate name, vars,lbl,prc,epi,S,F,run,slot,imp
+iterate name, vars,lbl,prc,epi,S,F,G,run,slot,imp
 	?name = 0
 end iterate
 define VARS vars
@@ -34,6 +38,7 @@ define PRC prc
 define EPI epi
 define STRS S
 define FLTS F
+define SNGS G
 define SLOTS slot
 define SYMS BASIC.sym
 define KONS BASIC.kon
@@ -79,8 +84,10 @@ define GB gb
 ?R_FLT = 2
 ?R_CC  = 3
 ?R_STR = 4
+?R_SNG = 5
+?UNR = 0					; the single in ST0 has not been rounded yet
 define CC
-define LK				; i / f / s / empty
+define LK				; i / f / d / s / empty
 ?LV = 0					; 1 = variable, 0 = constant
 ?LI = 0					; its id
 define ADDR
@@ -160,7 +167,13 @@ calminstruction spill			; R -> machine stack
 	call	truth
 	check	R = R_FLT
 	jyes	flt
+	check	R = R_SNG
+	jyes	sng
 	gbasm	push wax
+	jump	gone
+   sng: gbasm	lea wsp,[wsp-W]
+	gbasm	fstp dword [wsp]
+	compute UNR, 0
 	jump	gone
    flt: gbasm	lea wsp,[wsp-8]
 	gbasm	fstp qword [wsp]
@@ -180,6 +193,8 @@ calminstruction loadL			; L -> R
 	jyes	vi
 	match	=f, LK
 	jyes	vf
+	match	=d, LK
+	jyes	vd
 	gbout	=mov wax_, [ADDR]
 	gbasm	call run.dup
 	compute R, R_STR
@@ -187,12 +202,17 @@ calminstruction loadL			; L -> R
     vi: gbout	=mov =eax, [ADDR]
 	compute R, R_INT
 	jump	gone
-    vf: gbout	=fld =qword [ADDR]
+    vf: gbout	=fld =dword [ADDR]
+	compute R, R_SNG
+	jump	gone
+    vd: gbout	=fld =qword [ADDR]
 	compute R, R_FLT
 	jump	gone
  konst: match	=i, LK
 	jyes	ci
 	match	=f, LK
+	jyes	cf
+	match	=d, LK
 	jyes	cf
 	gbout	=lea wax_, [STRS.LI]
 	gbasm	call run.dup
@@ -211,11 +231,19 @@ calminstruction loadL			; L -> R
 	compute v, v
 	check	v eq 1.0
 	jyes	one
+	match	=f, LK
+	jyes	cs
 	gbout	=fld =qword [FLTS.LI]
 	compute R, R_FLT
 	jump	gone
+    cs: gbout	=fld =dword [SNGS.LI]
+	compute R, R_SNG
+	jump	gone
    one: gbasm	fld1
 	compute R, R_FLT
+	match	=f, LK
+	jno	gone
+	compute R, R_SNG
   gone: arrange LK,
   done:
 end calminstruction
@@ -234,6 +262,27 @@ calminstruction need_int		; top -> EAX
 	jyes	done
 	gbasm	pop wax
   done: compute R, 0
+end calminstruction
+
+calminstruction need_sng		; top -> ST0, perhaps not rounded yet
+	call	loadL
+	check	R
+	jyes	done
+	gbasm	fld dword [wsp]
+	gbasm	lea wsp,[wsp+W]
+	compute UNR, 0
+  done: compute R, 0
+end calminstruction
+
+calminstruction rounded 		; ST0 -> single
+	check	UNR
+	jno	done
+	gbasm	push wax
+	gbasm	fstp dword [wsp]
+	gbasm	fld dword [wsp]
+	gbasm	pop wax
+	compute UNR, 0
+  done:
 end calminstruction
 
 calminstruction need_flt		; top -> ST0
@@ -262,15 +311,19 @@ calminstruction operand 		; L as an instruction operand -> OPD, L is consumed
 	check	LV
 	jno	konst
 	call	address, LI
-	match	=f, LK
+	match	=d, LK
 	jyes	q
 	arrange OPD, =dword [ADDR]
 	jump	gone
      q: arrange OPD, =qword [ADDR]
 	jump	gone
- konst: match	=f, LK
+ konst: match	=d, LK
 	jyes	cq
+	match	=f, LK
+	jyes	cs
 	arrange OPD, KONS.LI
+	jump	gone
+    cs: arrange OPD, =dword [SNGS.LI]
 	jump	gone
     cq: arrange OPD, =qword [FLTS.LI]
   gone: arrange LK,
@@ -278,13 +331,16 @@ end calminstruction
 
 define K_I i
 define K_F f
+define K_D d
 define K_S s
 ?ONE = 1
 ?ZERO = 0
+?STEP_f = W
+?STEP_d = 8
 
 ; ---- loads, stores -------------------------------------------------------------
 
-iterate <t,k>, i,K_I, f,K_F, s,K_S
+iterate <t,k>, i,K_I, f,K_F, d,K_D, s,K_S
 	calminstruction t.load id
 		call	lazy, k, ONE, id
 	end calminstruction
@@ -308,6 +364,13 @@ calminstruction i.store id
 end calminstruction
 
 calminstruction f.store id
+	call	need_sng
+	call	address, id
+	gbout	=fstp =dword [ADDR]
+	compute UNR, 0
+end calminstruction
+
+calminstruction d.store id
 	call	need_flt
 	call	address, id
 	gbout	=fstp =qword [ADDR]
@@ -348,6 +411,13 @@ end calminstruction
 calminstruction f.aload id
 	call	need_int
 	gbout	=lea wdx_, [VARS.id]
+	gbasm	fld dword [wdx+wax*4]
+	compute R, R_SNG
+end calminstruction
+
+calminstruction d.aload id
+	call	need_int
+	gbout	=lea wdx_, [VARS.id]
 	gbasm	fld qword [wdx+wax*8]
 	compute R, R_FLT
 end calminstruction
@@ -368,6 +438,14 @@ calminstruction i.astore id
 end calminstruction
 
 calminstruction f.astore id
+	call	need_sng
+	compute UNR, 0
+	gbasm	pop wcx
+	gbout	=lea wdx_, [VARS.id]
+	gbasm	fstp dword [wdx+wcx*4]
+end calminstruction
+
+calminstruction d.astore id
 	call	need_flt
 	gbasm	pop wcx
 	gbout	=lea wdx_, [VARS.id]
@@ -499,8 +577,8 @@ end calminstruction
 ; ---- floating point --------------------------------------------------------------
 
 iterate <op,mnem,rev>, add,fadd,fadd, sub,fsub,fsubr, mul,fmul,fmul
-	calminstruction f.op
-		match	=f, LK
+	calminstruction d.op
+		match	=d, LK
 		jno	regs
 		call	operand
 		call	need_flt
@@ -512,38 +590,62 @@ iterate <op,mnem,rev>, add,fadd,fadd, sub,fsub,fsubr, mul,fmul,fmul
 		gbasm	lea wsp,[wsp+8]
 		compute R, R_FLT
 	end calminstruction
+
+	calminstruction f.op
+		match	=f, LK
+		jno	regs
+		call	operand
+		call	need_sng
+		call	rounded
+		gbout	=mnem OPD
+		jump	done
+	  regs: call	need_sng
+		call	rounded
+		gbasm	rev dword [wsp]
+		gbasm	lea wsp,[wsp+W]
+	  done: compute R, R_SNG
+		compute UNR, 1
+	end calminstruction
 end iterate
 
-calminstruction f.div
-	local	v
-	match	=f, LK
-	jno	regs
-	check	LV
-	jyes	var
-	arrange v, KONS.LI
-	compute v, v
-	check	v eq 0.0
-	jyes	regs
-	call	operand
-	call	need_flt
-	gbout	=fdiv OPD
-	compute R, R_FLT
-	exit
-   var: call	operand
-	call	need_flt
-	gbout	=fld OPD
-	gbasm	call run.nonzero
-	gbasm	fdivp st1,st0
-	compute R, R_FLT
-	exit
-  regs: call	need_flt
-	gbasm	call run.nonzero
-	gbasm	fdivr qword [wsp]
-	gbasm	lea wsp,[wsp+8]
-	compute R, R_FLT
-end calminstruction
+iterate <t,size,res,need>, f,dword,R_SNG,need_sng, d,qword,R_FLT,need_flt
+	calminstruction t.div
+		local	v
+		match	=t, LK
+		jno	regs
+		check	LV
+		jyes	var
+		arrange v, KONS.LI
+		compute v, v
+		check	v eq 0.0
+		jyes	regs
+		call	operand
+		call	need
+		call	rounded
+		gbout	=fdiv OPD
+		jump	done
+	   var: call	operand
+		call	need
+		call	rounded
+		gbout	=fld OPD
+		gbasm	call run.nonzero
+		gbasm	fdivp st1,st0
+		jump	done
+	  regs: call	need
+		call	rounded
+		gbasm	call run.nonzero
+		gbasm	fdivr size [wsp]
+		gbasm	lea wsp,[wsp+STEP_#t]
+	  done: compute R, res
+		compute UNR, 0
+		check	R = R_SNG
+		jno	fin
+		compute UNR, 1
+	   fin:
+	end calminstruction
+end iterate
 
-calminstruction f.pow
+calminstruction d.pow
 	call	need_flt
 	gbasm	fld qword [wsp]
 	gbasm	lea wsp,[wsp+8]
@@ -551,48 +653,57 @@ calminstruction f.pow
 	compute R, R_FLT
 end calminstruction
 
-iterate <op,cond,swapped>, eq,e,e, ne,ne,ne, lt,b,a, le,be,ae, gt,a,b, ge,ae,be
-	calminstruction f.op
-		match	=f, LK
-		jno	regs
-		call	operand
-		call	need_flt
-		gbout	=fcomp OPD
-		arrange CC, =cond
-		jump	set
-	  regs: call	need_flt
-		gbasm	fcomp qword [wsp]
-		gbasm	lea wsp,[wsp+8]
-		arrange CC, =swapped
-	   set: gbasm	fnstsw ax
-		gbasm	sahf
-		compute R, R_CC
-	end calminstruction
+iterate <t,size,need>, f,dword,need_sng, d,qword,need_flt
+	iterate <op,cond,swapped>, eq,e,e, ne,ne,ne, lt,b,a, le,be,ae, gt,a,b, ge,ae,be
+		calminstruction t.op
+			match	=t, LK
+			jno	regs
+			call	operand
+			call	need
+			call	rounded
+			gbout	=fcomp OPD
+			arrange CC, =cond
+			jump	set
+		  regs: call	need
+			call	rounded
+			gbasm	fcomp size [wsp]
+			gbasm	lea wsp,[wsp+STEP_#t]
+			arrange CC, =swapped
+		   set: gbasm	fnstsw ax
+			gbasm	sahf
+			compute R, R_CC
+		end calminstruction
+	end iterate
 end iterate
 
 iterate <op,mnem>, neg,fchs, abs,fabs
-	calminstruction f.op
+	calminstruction d.op
 		call	need_flt
 		gbasm	mnem
 		compute R, R_FLT
 	end calminstruction
+	calminstruction f.op
+		call	need_sng
+		gbasm	mnem
+		compute R, R_SNG
+	end calminstruction
 end iterate
 
 iterate op, int,fix,atn,cos,exp,log,sin,sqr,tan
-	calminstruction f.op
+	calminstruction d.op
 		call	need_flt
 		gbasm	call run.op
 		compute R, R_FLT
 	end calminstruction
 end iterate
 
-calminstruction f.sgn
+calminstruction d.sgn
 	call	need_flt
 	gbasm	call run.sgn
 	compute R, R_INT
 end calminstruction
 
-calminstruction x.i2f
+calminstruction x.i2d
 	match	=i, LK
 	jno	reg
 	check	LV
@@ -609,9 +720,21 @@ calminstruction x.i2f
 	compute R, R_FLT
 end calminstruction
 
-calminstruction x.f2i
+calminstruction x.f2d
+	call	need_sng
+	call	rounded
+	compute R, R_FLT
+end calminstruction
+
+calminstruction x.d2f
 	call	need_flt
-	gbasm	call run.f2i
+	compute R, R_SNG
+	compute UNR, 1
+end calminstruction
+
+calminstruction x.d2i
+	call	need_flt
+	gbasm	call run.d2i
 	compute R, R_INT
 end calminstruction
 
@@ -656,8 +779,15 @@ calminstruction i.str
 end calminstruction
 
 calminstruction f.str
-	call	need_flt
+	call	need_sng
+	compute UNR, 0
 	gbasm	call run.fstr
+	compute R, R_STR
+end calminstruction
+
+calminstruction d.str
+	call	need_flt
+	gbasm	call run.dstr
 	compute R, R_STR
 end calminstruction
 
@@ -693,8 +823,14 @@ calminstruction i.print
 end calminstruction
 
 calminstruction f.print
-	call	need_flt
+	call	need_sng
+	compute UNR, 0
 	gbasm	call run.print_f
+end calminstruction
+
+calminstruction d.print
+	call	need_flt
+	gbasm	call run.print_d
 end calminstruction
 
 calminstruction s.print 		; a lazy operand is printed in place, without a copy
@@ -718,7 +854,7 @@ calminstruction x.nl
 	gbasm	call run.newline
 end calminstruction
 
-iterate <t,res>, i,R_INT, f,R_FLT, s,R_STR
+iterate <t,res>, i,R_INT, d,R_FLT, s,R_STR
 	calminstruction t.input
 		call	flush_all
 		gbasm	call run.input_#t
@@ -726,7 +862,7 @@ iterate <t,res>, i,R_INT, f,R_FLT, s,R_STR
 	end calminstruction
 end iterate
 
-iterate <t,res>, f,R_FLT, s,R_STR
+iterate <t,res>, d,R_FLT, s,R_STR
 	calminstruction t.read
 		call	flush_all
 		gbasm	call run.read_#t
@@ -747,10 +883,23 @@ calminstruction x.restore_at id
 	gbasm	mov [run.dptr],wax
 end calminstruction
 
-calminstruction x.rnd
+calminstruction f.rnd
 	call	flush_all
-	gbasm	call run.rnd
+	gbasm	call run.rnd_f
+	compute R, R_SNG
+	compute UNR, 0
+end calminstruction
+
+calminstruction d.rnd
+	call	flush_all
+	gbasm	call run.rnd_d
 	compute R, R_FLT
+end calminstruction
+
+calminstruction x.clock
+	call	flush_all
+	gbasm	call run.clock
+	compute R, R_INT
 end calminstruction
 
 calminstruction x.timer
@@ -769,6 +918,12 @@ calminstruction i.drop
 end calminstruction
 
 calminstruction f.drop
+	call	need_sng
+	compute UNR, 0
+	gbasm	fstp st0
+end calminstruction
+
+calminstruction d.drop
 	call	need_flt
 	gbasm	fstp st0
 end calminstruction
@@ -874,7 +1029,7 @@ calminstruction x.proc id
  param: compute size, W
 	arrange t, SYMS.i.=type
 	transform t
-	match	=f, t
+	match	=d, t
 	jno	sized
 	compute size, 8
  sized: compute ARGSIZE, ARGSIZE+size
@@ -954,11 +1109,15 @@ calminstruction x.endproc id
 	jyes	ri
 	match	=f, t
 	jyes	rf
+	match	=d, t
+	jyes	rd
 	gbout	=mov wax_, [ADDR]
 	jump	exit_
     ri: gbout	=mov =eax, [ADDR]
 	jump	exit_
-    rf: gbout	=fld =qword [ADDR]
+    rf: gbout	=fld =dword [ADDR]
+	jump	exit_
+    rd: gbout	=fld =qword [ADDR]
  exit_: gbasm	mov wsp,wbp
 	gbasm	pop wbp
 	; RETN n, in bytes: fasmg's core/examples/x86/include/x64.inc lacks this form
@@ -979,6 +1138,10 @@ calminstruction x.call id
 	match	=i, t
 	jyes	done
 	compute R, R_FLT
+	match	=d, t
+	jyes	done
+	compute R, R_SNG
+	compute UNR, 0
 	match	=f, t
 	jyes	done
 	compute R, R_STR
@@ -1083,9 +1246,14 @@ calminstruction constants		; every constant that some instruction refers to
 	jno	step
 	arrange a, FLTS.i
 	check	used a
-	jno	step
+	jno	single
 	gbout	FLTS.i:
 	gbout	=dq KONS.i
+single: arrange a, SNGS.i
+	check	used a
+	jno	step
+	gbout	SNGS.i:
+	gbout	=dd KONS.i
 	jump	step
    str: arrange a, STRS.i
 	check	used a
@@ -1131,10 +1299,10 @@ calminstruction variables
 	jyes	step
 	arrange t, SYMS.i.=type
 	transform t
-	compute size, 8
-	match	=i, t
-	jno	count
 	compute size, 4
+	match	=d, t
+	jno	count
+	compute size, 8
  count: match	=s, t
 	jno	sized
 	compute size, W

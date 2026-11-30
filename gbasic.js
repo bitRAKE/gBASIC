@@ -23,14 +23,14 @@ async function runBasic(bytes, io) {
 	const take = h => { const s = heap[h]; drop(h); return s; };
 	const bytesAt = (p, n) => utf8.decode(new Uint8Array(memory.buffer, p, n));
 
-	// numbers the way VarBstrFromR8 writes them
-	const fmt = v => {
+	// numbers the way VarBstrFromR8 and VarBstrFromR4 write them, with 15 and 7 digits
+	const fmt = (v, digits = 15) => {
 		if (!isFinite(v)) fail("Overflow");
 		if (v === 0) return "0";
-		const [m, e] = Math.abs(v).toExponential(14).split("e");
+		const [m, e] = Math.abs(v).toExponential(digits - 1).split("e");
 		const x = +e, d = (m[0] + m.slice(2)).replace(/0+$/, ""), n = d.length;
 		let s;
-		if (x >= 15 || (x < 0 && n - 1 - x > 15))
+		if (x >= digits || (x < 0 && n - 1 - x > digits))
 			s = d[0] + (n > 1 ? "." + d.slice(1) : "") + "E" + (x < 0 ? "-" : "+") + String(Math.abs(x)).padStart(2, "0");
 		else if (x < 0) s = "0." + "0".repeat(-x - 1) + d;
 		else if (n <= x + 1) s = d + "0".repeat(x + 1 - n);
@@ -41,7 +41,7 @@ async function runBasic(bytes, io) {
 		const m = /^[ \t]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/.exec(s);
 		return m ? Number(m[1]) : 0;
 	};
-	const f2i = a => {
+	const d2i = a => {
 		let r = Math.floor(a);
 		const d = a - r;
 		if (d > 0.5 || (d === 0.5 && r % 2)) r++;
@@ -58,7 +58,8 @@ async function runBasic(bytes, io) {
 		if (tag !== want) fail(tag === 2 ? "Out of DATA" : "Type mismatch in DATA");
 		return view;
 	};
-	const start = Date.now();
+	const start = performance.now();
+	const next = () => seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
 
 	const g = {
 		// strings
@@ -77,42 +78,47 @@ async function runBasic(bytes, io) {
 		s_instr: (a, b) => { const x = take(a), y = take(b); return x.indexOf(y) + 1; },
 		i_chr: n => n < 0 || n > 65535 ? illegal() : make(String.fromCharCode(n)),
 		i_str: n => make(String(n)),
-		f_str: v => make(fmt(v)),
+		f_str: v => make(fmt(v, 7)),
+		d_str: v => make(fmt(v)),
 		// input, output, data
 		i_print: n => io.write(String(n)),
-		f_print: v => io.write(fmt(v)),
+		f_print: v => io.write(fmt(v, 7)),
+		d_print: v => io.write(fmt(v)),
 		s_print: a => io.write(take(a)),
 		x_nl: () => io.write("\n"),
 		s_input: () => make(line()),
-		f_input: () => val(line()),
-		i_input: () => f2i(val(line())),
-		f_read: p => entry(p, 0).getFloat64(p + 8, true),
+		d_input: () => val(line()),
+		i_input: () => d2i(val(line())),
+		d_read: p => entry(p, 0).getFloat64(p + 8, true),
 		s_read: p => { const v = entry(p, 1); return make(bytesAt(v.getInt32(p + 8, true), v.getInt32(p + 12, true))); },
 		i_drop: () => {},
 		f_drop: () => {},
+		d_drop: () => {},
 		// integers
 		i_idiv: (a, b) => b ? (a / b) | 0 : fail("Division by zero"),
 		i_mod: (a, b) => b ? (a % b) | 0 : fail("Division by zero"),
 		i_abs: a => Math.abs(a) | 0,
 		i_sgn: a => Math.sign(a),
 		// floating point
-		f_sgn: a => Math.sign(a),
-		f_pow: (a, b) => {
+		d_sgn: a => Math.sign(a),
+		d_pow: (a, b) => {
 			if (a === 0 && b < 0) fail("Division by zero");
 			if (a < 0 && b !== Math.floor(b)) illegal();
 			return Math.pow(a, b);
 		},
-		f_atn: Math.atn || Math.atan,
-		f_exp: Math.exp,
-		f_log: a => a > 0 ? Math.log(a) : illegal(),
-		f_sqr: a => a < 0 ? illegal() : Math.sqrt(a),
-		f_sin: a => Math.sin(far(a)),
-		f_cos: a => Math.cos(far(a)),
-		f_tan: a => Math.tan(far(a)),
-		x_f2i: f2i,
-		x_rnd: () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 1) / 2147483648; },
+		d_atn: Math.atn || Math.atan,
+		d_exp: Math.exp,
+		d_log: a => a > 0 ? Math.log(a) : illegal(),
+		d_sqr: a => a < 0 ? illegal() : Math.sqrt(a),
+		d_sin: a => Math.sin(far(a)),
+		d_cos: a => Math.cos(far(a)),
+		d_tan: a => Math.tan(far(a)),
+		x_d2i: d2i,
+		d_rnd: () => (next() >>> 1) / 2147483648,
+		f_rnd: () => (next() >>> 8) / 16777216,
 		x_randomize: n => { seed = n >>> 0; },
-		x_timer: () => (Date.now() - start) / 1000,
+		x_timer: () => (performance.now() - start) / 1000,
+		x_clock: () => Date.now() | 0,
 		x_end: () => { throw new Stop(0); },
 		x_error: n => fail(["Subscript out of range", "Division by zero", "RETURN without GOSUB"][n]),
 	};

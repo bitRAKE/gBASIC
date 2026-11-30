@@ -121,7 +121,7 @@ namespace BASIC
 			end calminstruction
 		end iterate
 
-		iterate op, ret,end,leave,call,bound,nl,i2f,f2i,rnd,randomize,timer,restore,asm
+		iterate op, ret,end,leave,call,bound,nl,i2d,d2i,f2d,d2f,randomize,timer,clock,restore,asm
 			calminstruction x.op args&
 				local	s
 				arrange s, =op
@@ -129,7 +129,7 @@ namespace BASIC
 			end calminstruction
 		end iterate
 
-		iterate t, i,f,s
+		iterate t, i,f,d,s
 			iterate op, load,store,aload,astore
 				calminstruction t.op id
 					local	w
@@ -145,7 +145,7 @@ namespace BASIC
 			iterate op, add,sub,mul,div,idiv,mod,and,or,xor,not,neg,pow,eq,ne,lt,le,gt,ge,  \
 				    abs,sgn,int,fix,atn,cos,exp,log,sin,sqr,tan,                         \
 				    len,asc,chr,str,val,left,right,mid,instr,ucase,lcase,                \
-				    print,input,read,drop
+				    print,input,read,drop,rnd
 				calminstruction t.op
 					local	w
 					arrange w, =t.=op

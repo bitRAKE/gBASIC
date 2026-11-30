@@ -1,4 +1,5 @@
 ; ASM blocks: variables, arrays, labels, block directives, code behind END
+DEFDBL
 DIM a%(7), d(3), k%
 n% = 20 : x = 2.25
 ASM
