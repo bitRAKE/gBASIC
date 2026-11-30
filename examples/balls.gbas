@@ -9,7 +9,7 @@ FOR i = 0 TO N
 NEXT
 t = TIMER : frames = 0
 DO
-	CLS 0.05, 0.06, 0.1
+	CLEAR 0.05, 0.06, 0.1
 	COLOR 1, 1, 1, 0.06
 	FOR i = 0 TO W STEP 40 : LINE i, 0, i, H : NEXT
 	FOR i = 0 TO H STEP 40 : LINE 0, i, W, i : NEXT
@@ -19,7 +19,7 @@ DO
 		IF x(i) < r(i) THEN x(i) = r(i) : vx(i) = -vx(i)
 		IF x(i) > W - r(i) THEN x(i) = W - r(i) : vx(i) = -vx(i)
 		IF y(i) > H - r(i) THEN y(i) = H - r(i) : vy(i) = -vy(i) * 0.96 : IF ABS(vy(i)) < 1 THEN vy(i) = -5 - RND * 4
-		IF MOUSEB THEN push i
+		IF MOUSEB THEN pull i
 		COLOR 0.5 + 0.5 * COS(hue(i)), 0.5 + 0.5 * COS(hue(i) - 2.1), 0.5 + 0.5 * COS(hue(i) + 2.1), 0.85
 		DISC x(i), y(i), r(i)
 		COLOR 1, 1, 1, 0.8 : CIRCLE x(i), y(i), r(i) - 1, 1.5
@@ -34,7 +34,7 @@ LOOP UNTIL CLOSED OR KEY(27)
 PRINT GPU$, ": ", INT(frames / (TIMER - t) + 0.5), " frames per second"
 
 ; a pressed button attracts
-SUB push(i)
+SUB pull(i)
 	dx = MOUSEX - x(i) : dy = MOUSEY - y(i)
 	d = SQR(dx * dx + dy * dy) + 20
 	vx(i) = vx(i) + dx / d * 0.5 : vy(i) = vy(i) + dy / d * 0.5

@@ -139,6 +139,14 @@ namespace BASIC
 			end calminstruction
 		end iterate
 
+		iterate t, p,i
+			calminstruction t.blob id
+				local	w
+				arrange w, =t.=blob
+				call	show, w, id
+			end calminstruction
+		end iterate
+
 		calminstruction p.field id
 			local	s, a
 			arrange a, FLDS.id.=name

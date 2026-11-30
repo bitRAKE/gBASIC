@@ -1,6 +1,6 @@
 ; vulkan.g -- graphics back-end: Vulkan 1.4
-;	dynamic rendering, synchronization2, timeline semaphore, buffer addresses in push
-;	constants (no descriptor sets), shader code given with the pipeline (maintenance5)
+;	dynamic rendering, synchronization2, one timeline semaphore, buffer addresses in push
+;	constants, push descriptors, shader code given with the pipeline (maintenance5)
 ;
 ;	fasm2 -i "include 'basic/x64.g'" -i "include 'basic/gfx/vulkan.g'" -i "include 'basic/basic.g'" prog.gbas
 
@@ -18,12 +18,13 @@ end macro
 macro gfx_api.functions do
 	do vkEnumeratePhysicalDevices,vkGetPhysicalDeviceProperties,vkGetPhysicalDeviceQueueFamilyProperties,vkGetPhysicalDeviceSurfaceSupportKHR,	\
 		vkGetPhysicalDeviceMemoryProperties,vkCreateWin32SurfaceKHR,vkCreateDevice,vkGetPhysicalDeviceSurfaceCapabilitiesKHR,			\
-		vkGetPhysicalDeviceSurfaceFormatsKHR,vkGetDeviceQueue,vkCreateBuffer,vkGetBufferMemoryRequirements,vkAllocateMemory,			\
-		vkBindBufferMemory,vkMapMemory,vkGetBufferDeviceAddress,vkCreateImage,vkGetImageMemoryRequirements,vkBindImageMemory,			\
-		vkCreateImageView,vkCreatePipelineLayout,vkCreateGraphicsPipelines,vkCreateCommandPool,vkAllocateCommandBuffers,vkResetCommandPool,	\
-		vkBeginCommandBuffer,vkEndCommandBuffer,vkCmdPipelineBarrier2,vkCmdBeginRendering,vkCmdEndRendering,vkCmdBindPipeline,			\
-		vkCmdSetViewportWithCount,vkCmdSetScissorWithCount,vkCmdPushConstants,vkCmdDraw,vkCmdBlitImage2,vkCmdCopyImageToBuffer2,		\
-		vkQueueSubmit2,vkQueuePresentKHR,vkCreateSemaphore,vkWaitSemaphores,vkCreateSwapchainKHR,vkDestroySwapchainKHR,			\
+		vkGetPhysicalDeviceSurfaceFormatsKHR,vkGetDeviceQueue,vkCreateBuffer,vkDestroyBuffer,vkGetBufferMemoryRequirements,			\
+		vkAllocateMemory,vkFreeMemory,vkBindBufferMemory,vkMapMemory,vkGetBufferDeviceAddress,vkCreateImage,vkGetImageMemoryRequirements,	\
+		vkBindImageMemory,vkCreateImageView,vkDestroyImageView,vkCreateDescriptorSetLayout,vkCreatePipelineLayout,				\
+		vkCreateGraphicsPipelines,vkCreateCommandPool,vkAllocateCommandBuffers,vkResetCommandPool,vkBeginCommandBuffer,vkEndCommandBuffer,	\
+		vkCmdPipelineBarrier2,vkCmdBeginRendering,vkCmdEndRendering,vkCmdBindPipeline,vkCmdSetViewportWithCount,vkCmdSetScissorWithCount,	\
+		vkCmdPushConstants,vkCmdPushDescriptorSet,vkCmdDraw,vkCmdCopyImageToBuffer2,vkCmdCopyBufferToImage2,vkCmdClearColorImage,		\
+		vkQueueSubmit2,vkQueuePresentKHR,vkCreateSemaphore,vkWaitSemaphores,vkCreateSwapchainKHR,vkDestroySwapchainKHR,				\
 		vkGetSwapchainImagesKHR,vkAcquireNextImageKHR,vkDeviceWaitIdle
 end macro
 
@@ -39,7 +40,13 @@ macro gfx_api.code
 		must_have 'Vulkan is not available'
 		mov	[vk.vkCreateInstance],rax
 		vk	vkCreateInstance, addr vk.instance_info, 0, addr vk.instance
+		test	eax,eax
+		jns	@f
+		; without the colour spaces of HDR, then
+		mov	dword [vk.instance_info+48],2
+		vk	vkCreateInstance, addr vk.instance_info, 0, addr vk.instance
 		must	'Vulkan: cannot create an instance'
+	@@:
 		macro load_functions names&
 			iterate name, names
 				api	vkGetInstanceProcAddr, [vk.instance], addr vk.name_#name
@@ -124,72 +131,58 @@ macro gfx_api.code
 		vk	vkCreateDevice, [vk.physical], addr vk.device_info, 0, addr vk.device
 		must	'Vulkan: cannot create the device'
 		vk	vkGetDeviceQueue, [vk.device], [vk.family], 0, addr vk.queue
+		call	gfx.vk_format
 
-		; records and readback
-		lea	rcx,[vk.records]
-		mov	edx,GFX.FRAMES*GFX.MAX*GFX.SIZE
+		; records, and the curves of the fonts
+		mov	edx,GFX.CHUNKS*GFX.MAX*GFX.SIZE
 		mov	r8d,20020h			; storage, device address
 		mov	r9d,7
 		call	gfx.vk_buffer
 		mov	[vk.memory],rax
 		mov	[gfx.batch],rax
-		mov	rax,[vk.records]
+		mov	rax,[vk.buffer]
 		mov	[vk.address_info+16],rax
 		vk	vkGetBufferDeviceAddress, [vk.device], addr vk.address_info
 		mov	[vk.address],rax
-		lea	rcx,[vk.readback]
-		mov	edx,dword [gfx.w]
-		imul	edx,dword [gfx.h]
-		shl	edx,2
-		mov	r8d,2				; transfer destination
-		mov	r9d,14
+		mov	rsi,[gfx.font_data]
+		mov	edx,[rsi+8]
+		shl	edx,3
+		mov	r8d,20020h
+		mov	r9d,7
 		call	gfx.vk_buffer
-		mov	[vk.pixels],rax
-
-		; canvas
-		mov	eax,dword [gfx.w]
-		mov	edx,dword [gfx.h]
-		iterate place, image_info+28,render_info+28,copy+60,scissor+8,blit+44
-			mov	[vk.place],eax
-			mov	[vk.place+4],edx
-		end iterate
-		mov	rax,qword [gfx.fsize]
-		mov	[vk.viewport+8],rax
+		mov	rdi,rax
+		mov	rsi,[gfx.font_data]
+		mov	ecx,[rsi+8]
+		shl	ecx,1
+		mov	eax,[rsi+4]
+		add	rsi,rax
+		rep	movsd
+		mov	rax,[vk.buffer]
+		mov	[vk.address_info+16],rax
+		vk	vkGetBufferDeviceAddress, [vk.device], addr vk.address_info
 		mov	[vk.push+8],rax
-		vk	vkCreateImage, [vk.device], addr vk.image_info, 0, addr vk.canvas
-		must	'Vulkan: cannot create the canvas'
-		vk	vkGetImageMemoryRequirements, [vk.device], [vk.canvas], addr vk.requirements
-		mov	ecx,[vk.requirements+16]
-		mov	edx,1
-		call	gfx.vk_memory_type
-		mov	[vk.allocate_info+24],eax
-		mov	rax,[vk.requirements]
-		mov	[vk.allocate_info+16],rax
-		mov	qword [vk.allocate_info+8],0
-		vk	vkAllocateMemory, [vk.device], addr vk.allocate_info, 0, addr vk.result
-		must	'Vulkan: out of memory'
-		vk	vkBindImageMemory, [vk.device], [vk.canvas], [vk.result], 0
-		mov	rax,[vk.canvas]
-		mov	[vk.view_info+24],rax
-		mov	[vk.barrier_canvas+64],rax
-		mov	[vk.blit_info+16],rax
-		mov	[vk.copy_info+16],rax
-		vk	vkCreateImageView, [vk.device], addr vk.view_info, 0, addr vk.attachment+16
-		must	'Vulkan: cannot create the view'
-		mov	rax,[vk.readback]
-		mov	[vk.copy_info+32],rax
 
-		; pipeline
+		; pipelines: one for each blend mode
+		vk	vkCreateDescriptorSetLayout, [vk.device], addr vk.set_info, 0, addr vk.set_layout
+		must	'Vulkan: cannot create the descriptor layout'
 		vk	vkCreatePipelineLayout, [vk.device], addr vk.layout_info, 0, addr vk.layout
 		must	'Vulkan: cannot create the pipeline layout'
 		mov	rax,[vk.layout]
 		mov	[vk.pipeline_info+104],rax
-		vk	vkCreateGraphicsPipelines, [vk.device], 0, 1, addr vk.pipeline_info, 0, addr vk.pipeline
-		must	'Vulkan: cannot create the pipeline'
-
-		; commands and synchronization, per frame
+		mov	dword [vk.color_format],97
 		xor	ebx,ebx
-	.frame: lea	rsi,[vk.pools+rbx*8]
+	.blend: lea	rsi,[vk.blends]
+		mov	eax,ebx
+		shl	eax,4
+		add	rsi,rax
+		call	gfx.vk_pipeline
+		inc	ebx
+		cmp	ebx,GFX.BLENDS
+		jb	.blend
+
+		; commands and synchronization
+		xor	ebx,ebx
+	.chunk: lea	rsi,[vk.pools+rbx*8]
 		vk	vkCreateCommandPool, [vk.device], addr vk.pool_info, 0, rsi
 		must	'Vulkan: cannot create a command pool'
 		mov	rax,[rsi]
@@ -201,8 +194,8 @@ macro gfx_api.code
 		vk	vkCreateSemaphore, [vk.device], addr vk.semaphore_info, 0, rsi
 		must	'Vulkan: cannot create a semaphore'
 		inc	ebx
-		cmp	ebx,GFX.FRAMES
-		jb	.frame
+		cmp	ebx,GFX.CHUNKS+1		; the last one is for what is done at once
+		jb	.chunk
 		xor	ebx,ebx
 	.image: lea	rsi,[vk.rendered+rbx*8]
 		vk	vkCreateSemaphore, [vk.device], addr vk.semaphore_info, 0, rsi
@@ -214,6 +207,22 @@ macro gfx_api.code
 		must	'Vulkan: cannot create the timeline'
 		mov	rax,[vk.timeline]
 		mov	[vk.signals+16],rax
+		unframe
+
+	; EBX = index, RSI -> its blend factors: pipeline for [vk.color_format]
+	gfx.vk_pipeline:
+		frame
+		mov	eax,[rsi]
+		mov	[vk.blend_attachment+4],eax
+		mov	eax,[rsi+4]
+		mov	[vk.blend_attachment+8],eax
+		mov	eax,[rsi+8]
+		mov	[vk.blend_attachment+16],eax
+		mov	eax,[rsi+12]
+		mov	[vk.blend_attachment+20],eax
+		lea	rsi,[vk.pipelines+rbx*8]
+		vk	vkCreateGraphicsPipelines, [vk.device], 0, 1, addr vk.pipeline_info, 0, rsi
+		must	'Vulkan: cannot create a pipeline'
 		unframe
 
 	; ECX = allowed types, EDX = wanted properties -> EAX = type, -1 if there is none
@@ -233,10 +242,9 @@ macro gfx_api.code
 	.none:	or	eax,-1
 	.found: retn
 
-	; RCX -> handle, RDX = size, R8 = usage, R9 = wanted properties -> RAX = its memory
+	; RDX = size, R8 = usage, R9 = wanted properties -> RAX = address, [vk.buffer], [vk.allocated]
 	gfx.vk_buffer:
 		frame
-		mov	rbx,rcx
 		mov	esi,r9d
 		mov	[vk.buffer_info+24],rdx
 		mov	[vk.buffer_info+32],r8d
@@ -245,9 +253,9 @@ macro gfx_api.code
 		jz	@f
 		lea	rax,[vk.allocate_flags]
 	@@:	mov	[vk.allocate_info+8],rax
-		vk	vkCreateBuffer, [vk.device], addr vk.buffer_info, 0, rbx
+		vk	vkCreateBuffer, [vk.device], addr vk.buffer_info, 0, addr vk.buffer
 		must	'Vulkan: cannot create a buffer'
-		vk	vkGetBufferMemoryRequirements, [vk.device], [rbx], addr vk.requirements
+		vk	vkGetBufferMemoryRequirements, [vk.device], [vk.buffer], addr vk.requirements
 		mov	ecx,[vk.requirements+16]
 		mov	edx,esi
 		call	gfx.vk_memory_type
@@ -259,18 +267,108 @@ macro gfx_api.code
 	@@:	mov	[vk.allocate_info+24],eax
 		mov	rax,[vk.requirements]
 		mov	[vk.allocate_info+16],rax
-		vk	vkAllocateMemory, [vk.device], addr vk.allocate_info, 0, addr vk.result
+		vk	vkAllocateMemory, [vk.device], addr vk.allocate_info, 0, addr vk.allocated
 		must	'Vulkan: out of memory'
-		vk	vkBindBufferMemory, [vk.device], [rbx], [vk.result], 0
-		vk	vkMapMemory, [vk.device], [vk.result], 0, -1, 0, addr vk.mapped
+		vk	vkBindBufferMemory, [vk.device], [vk.buffer], [vk.allocated], 0
+		vk	vkMapMemory, [vk.device], [vk.allocated], 0, -1, 0, addr vk.mapped
 		must	'Vulkan: cannot map a buffer'
 		mov	rax,[vk.mapped]
 		unframe
 
-	; start the commands of this frame
+	; image ECX, RDX = its pixels or 0
+	gfx.api_image:
+		bigframe 160
+		mov	[rbp-8],ecx
+		mov	[rbp-16],rdx
+		mov	ebx,ecx
+		lea	rdx,[gfx.iw]
+		mov	eax,[rdx+rbx*4]
+		lea	rdx,[gfx.ih]
+		mov	edx,[rdx+rbx*4]
+		mov	[vk.image_info+28],eax
+		mov	[vk.image_info+32],edx
+		mov	[vk.copy+60],eax
+		mov	[vk.copy+64],edx
+		imul	rax,rdx
+		shl	rax,3
+		mov	[rbp-24],rax
+		lea	rsi,[vk.images+rbx*8]
+		vk	vkCreateImage, [vk.device], addr vk.image_info, 0, rsi
+		must	'Vulkan: cannot create an image'
+		vk	vkGetImageMemoryRequirements, [vk.device], [rsi], addr vk.requirements
+		mov	ecx,[vk.requirements+16]
+		mov	edx,1
+		call	gfx.vk_memory_type
+		mov	[vk.allocate_info+24],eax
+		mov	rax,[vk.requirements]
+		mov	[vk.allocate_info+16],rax
+		mov	qword [vk.allocate_info+8],0
+		vk	vkAllocateMemory, [vk.device], addr vk.allocate_info, 0, addr vk.result
+		must	'Vulkan: out of memory'
+		mov	ebx,[rbp-8]
+		lea	rsi,[vk.images+rbx*8]
+		vk	vkBindImageMemory, [vk.device], [rsi], [vk.result], 0
+		mov	rax,[rsi]
+		mov	[vk.view_info+24],rax
+		mov	[vk.barrier_image+64],rax
+		mov	[vk.upload_info+24],rax
+		mov	dword [vk.view_info+36],97
+		lea	rsi,[vk.views+rbx*8]
+		vk	vkCreateImageView, [vk.device], addr vk.view_info, 0, rsi
+		must	'Vulkan: cannot create a view'
+
+		; its first contents, done at once
+		cmp	qword [rbp-16],0
+		je	@f
+		mov	rdx,[rbp-24]
+		mov	r8d,1				; transfer source
+		mov	r9d,6
+		call	gfx.vk_buffer
+		mov	rdi,rax
+		mov	rsi,[rbp-16]
+		mov	rcx,[rbp-24]
+		shr	rcx,3
+		rep	movsq
+		mov	rax,[vk.buffer]
+		mov	[vk.upload_info+16],rax
+	@@:	call	gfx.vk_begin_once
+		vk	vkCmdPipelineBarrier2, [vk.cb], addr vk.depend_image
+		cmp	qword [rbp-16],0
+		je	.clear
+		vk	vkCmdCopyBufferToImage2, [vk.cb], addr vk.upload_info
+		call	gfx.vk_end_once
+		vk	vkDestroyBuffer, [vk.device], [vk.buffer], 0
+		vk	vkFreeMemory, [vk.device], [vk.allocated], 0
+		jmp	.done
+	.clear: mov	ebx,[rbp-8]
+		lea	rsi,[vk.images+rbx*8]
+		vk	vkCmdClearColorImage, [vk.cb], [rsi], 1, addr vk.nothing, 1, addr vk.whole
+		call	gfx.vk_end_once
+	.done:	unframe
+
+	; commands that are executed, and waited for, right now
+	gfx.vk_begin_once:
+		frame
+		vk	vkResetCommandPool, [vk.device], [vk.pools+8*GFX.CHUNKS], 0
+		mov	rax,[vk.commands+8*GFX.CHUNKS]
+		mov	[vk.cb],rax
+		vk	vkBeginCommandBuffer, [vk.cb], addr vk.begin_info
+		unframe
+
+	gfx.vk_end_once:
+		frame
+		call	gfx.vk_barrier
+		xor	ebx,ebx
+		mov	ecx,GFX.CHUNKS
+		call	gfx.vk_submit
+		mov	ecx,GFX.CHUNKS
+		call	gfx.vk_wait
+		unframe
+
+	; start the commands of this chunk
 	gfx.vk_begin:
 		frame
-		mov	ebx,[vk.frame]
+		mov	ebx,[vk.chunk]
 		lea	rsi,[vk.pools]
 		vk	vkResetCommandPool, [vk.device], [rsi+rbx*8], 0
 		lea	rsi,[vk.commands]
@@ -279,37 +377,105 @@ macro gfx_api.code
 		vk	vkBeginCommandBuffer, [vk.cb], addr vk.begin_info
 		unframe
 
-	; everything before on the canvas happens before everything after
-	gfx.vk_canvas_barrier:
+	; everything before happens before everything after
+	gfx.vk_barrier:
 		frame
-		vk	vkCmdPipelineBarrier2, [vk.cb], addr vk.depend_canvas
-		mov	dword [vk.barrier_canvas+48],1	; stays in GENERAL
+		vk	vkCmdPipelineBarrier2, [vk.cb], addr vk.depend_all
 		unframe
 
+	; the runs of this chunk
 	gfx.vk_draw:
-		frame
-		cmp	dword [gfx.count],0
+		bigframe 160
+		cmp	dword [gfx.nruns],0
 		je	.done
-		call	gfx.vk_canvas_barrier
-		vk	vkCmdBeginRendering, [vk.cb], addr vk.render_info
-		vk	vkCmdBindPipeline, [vk.cb], 0, [vk.pipeline]
-		vk	vkCmdSetViewportWithCount, [vk.cb], 1, addr vk.viewport
-		vk	vkCmdSetScissorWithCount, [vk.cb], 1, addr vk.scissor
-		mov	eax,[vk.frame]
+		mov	eax,[vk.chunk]
 		imul	eax,eax,GFX.MAX*GFX.SIZE
 		add	rax,[vk.address]
 		mov	[vk.push],rax
-		vk	vkCmdPushConstants, [vk.cb], [vk.layout], 11h, 0, 16, addr vk.push
-		mov	r8d,[gfx.count]
-		vk	vkCmdDraw, [vk.cb], 6, r8, 0, 0
+		mov	dword [vk.target],-1
+		xor	ebx,ebx
+	.run:	mov	esi,ebx
+		shl	esi,4
+		lea	rax,[gfx.runs]
+		add	rsi,rax
+		mov	edi,[rsi+4]
+		cmp	edi,[vk.target]
+		je	.same_target
+		cmp	dword [vk.target],-1
+		je	@f
+		vk	vkCmdEndRendering, [vk.cb]
+	@@:	mov	[vk.target],edi
+		call	gfx.vk_barrier
+		mov	dword [vk.attachment+24],1	; GENERAL
+		mov	dword [vk.attachment+44],0	; load
+		cmp	edi,GFX.BACK
+		jne	@f
+		mov	dword [vk.attachment+24],2
+		mov	dword [vk.attachment+44],2
+	@@:	lea	rax,[vk.views]
+		mov	rax,[rax+rdi*8]
+		mov	[vk.attachment+16],rax
+		lea	rdx,[gfx.iw]
+		mov	eax,[rdx+rdi*4]
+		lea	rdx,[gfx.ih]
+		mov	edx,[rdx+rdi*4]
+		mov	[vk.render_info+28],eax
+		mov	[vk.render_info+32],edx
+		mov	[vk.scissor+8],eax
+		mov	[vk.scissor+12],edx
+		cvtsi2ss xmm0,eax
+		movss	[vk.viewport+8],xmm0
+		movss	[vk.push+16],xmm0
+		cvtsi2ss xmm0,edx
+		movss	[vk.viewport+12],xmm0
+		movss	[vk.push+20],xmm0
+		vk	vkCmdBeginRendering, [vk.cb], addr vk.render_info
+		mov	dword [vk.bound_pipeline],-1
+		mov	dword [vk.bound_texture],-1
+	.same_target:
+		mov	r12d,[rsi+12]
+		cmp	edi,GFX.BACK
+		jne	@f
+		add	r12d,[vk.back_pipeline]
+	@@:	cmp	r12d,[vk.bound_pipeline]
+		je	.texture
+		mov	[vk.bound_pipeline],r12d
+		lea	rax,[vk.pipelines]
+		mov	r8,[rax+r12*8]
+		vk	vkCmdBindPipeline, [vk.cb], 0, r8
+		vk	vkCmdSetViewportWithCount, [vk.cb], 1, addr vk.viewport
+		vk	vkCmdSetScissorWithCount, [vk.cb], 1, addr vk.scissor
+		vk	vkCmdPushConstants, [vk.cb], [vk.layout], 11h, 0, 24, addr vk.push
+	.texture:
+		mov	eax,[rsi+8]
+		cmp	eax,[vk.bound_texture]
+		je	.draw
+		mov	[vk.bound_texture],eax
+		lea	rdx,[vk.views]
+		mov	rax,[rdx+rax*8]
+		mov	[vk.texture_info+8],rax
+		vk	vkCmdPushDescriptorSet, [vk.cb], 0, [vk.layout], 0, 1, addr vk.write
+	.draw:	inc	ebx
+		mov	eax,[gfx.count]
+		cmp	ebx,[gfx.nruns]
+		jae	@f
+		mov	eax,[rsi+16]
+	@@:	sub	eax,[rsi]
+		jz	.next
+		mov	r12d,eax
+		mov	r13d,[rsi]
+		vk	vkCmdDraw, [vk.cb], 6, r12, 0, r13
+	.next:	cmp	ebx,[gfx.nruns]
+		jb	.run
 		vk	vkCmdEndRendering, [vk.cb]
 	.done:	unframe
 
-	; end the commands and submit them; the timeline tells when they are done
-	; EBX = 1 with the semaphores of the swapchain
+	; end the commands and submit them; ECX = whose they are, the timeline tells when they
+	; are done. EBX = 1 with the semaphores of the swapchain
 	gfx.vk_submit:
 		frame
 		mov	[rbp-8],ebx
+		mov	[rbp-16],ecx
 		vk	vkEndCommandBuffer, [vk.cb]
 		must	'Vulkan: bad commands'
 		mov	rax,[vk.cb]
@@ -321,58 +487,131 @@ macro gfx_api.code
 		inc	qword [vk.time]
 		mov	rax,[vk.time]
 		mov	[vk.signals+24],rax
-		mov	ecx,[vk.frame]
+		mov	ecx,[rbp-16]
 		lea	rdx,[vk.times]
 		mov	[rdx+rcx*8],rax
 		vk	vkQueueSubmit2, [vk.queue], 1, addr vk.submit_info, 0
 		must	'Vulkan: the device was lost'
 		unframe
 
-	gfx.vk_wait:				; for the work of this frame
-		frame
-		mov	ecx,[vk.frame]
+	gfx.vk_wait:				; for the work of chunk ECX
 		lea	rdx,[vk.times]
 		mov	rax,[rdx+rcx*8]
+	gfx.vk_wait_time:			; until RAX
+		frame
 		mov	[vk.wait_value],rax
 		vk	vkWaitSemaphores, [vk.device], addr vk.wait_info, -1
 		must	'Vulkan: the device was lost'
 		unframe
 
-	gfx.api_flush:
+	gfx.vk_turn:				; the next chunk, when it is free
+		frame
+		mov	ecx,[vk.chunk]
+		inc	ecx
+		and	ecx,GFX.CHUNKS-1
+		mov	[vk.chunk],ecx
+		call	gfx.vk_wait
+		mov	eax,[vk.chunk]
+		imul	eax,eax,GFX.MAX*GFX.SIZE
+		add	rax,[vk.memory]
+		mov	[gfx.batch],rax
+		unframe
+
+	gfx.api_submit:
 		frame
 		call	gfx.vk_begin
 		call	gfx.vk_draw
 		xor	ebx,ebx
+		mov	ecx,[vk.chunk]
 		call	gfx.vk_submit
-		call	gfx.vk_wait
-		mov	byte [gfx.dirty],1
+		call	gfx.vk_turn
 		unframe
 
-	gfx.api_read:
-		frame
+	gfx.api_read:				; ECX = image -> RAX, EDX = pitch
+		bigframe 160
+		mov	ebx,ecx
 		mov	[rbp-8],ecx
-		mov	[rbp-16],edx
-		cmp	byte [gfx.dirty],0
-		je	.have
-		mov	byte [gfx.dirty],0
-		call	gfx.vk_begin
-		call	gfx.vk_canvas_barrier
+		lea	rdx,[gfx.iw]
+		mov	esi,[rdx+rbx*4]
+		lea	rdx,[gfx.ih]
+		mov	edi,[rdx+rbx*4]
+		mov	[vk.copy+60],esi
+		mov	[vk.copy+64],edi
+		mov	eax,esi
+		shl	eax,3
+		mov	[rbp-16],eax
+		imul	rax,rdi
+		cmp	rax,[vk.read_size]
+		jbe	.fits
+		mov	[vk.read_size],rax
+		mov	[rbp-24],rax
+		cmp	qword [vk.readback],0
+		je	@f
+		vk	vkDestroyBuffer, [vk.device], [vk.readback], 0
+		vk	vkFreeMemory, [vk.device], [vk.readback_memory], 0
+	@@:	mov	rdx,[rbp-24]
+		mov	r8d,2				; transfer destination
+		mov	r9d,14
+		call	gfx.vk_buffer
+		mov	[vk.read_at],rax
+		mov	rax,[vk.buffer]
+		mov	[vk.readback],rax
+		mov	rax,[vk.allocated]
+		mov	[vk.readback_memory],rax
+	.fits:	mov	rax,[vk.readback]
+		mov	[vk.copy_info+32],rax
+		mov	ebx,[rbp-8]
+		lea	rdx,[vk.images]
+		mov	rax,[rdx+rbx*8]
+		mov	[vk.copy_info+16],rax
+		call	gfx.vk_begin_once
+		call	gfx.vk_barrier
 		vk	vkCmdCopyImageToBuffer2, [vk.cb], addr vk.copy_info
 		vk	vkCmdPipelineBarrier2, [vk.cb], addr vk.depend_host
-		xor	ebx,ebx
-		call	gfx.vk_submit
-		call	gfx.vk_wait
-	.have:	mov	eax,[rbp-16]
-		imul	eax,dword [gfx.w]
-		mov	ecx,[rbp-8]
-		add	eax,ecx
-		mov	rdx,[vk.pixels]
-		mov	eax,[rdx+rax*4]
+		call	gfx.vk_end_once
+		mov	rax,[vk.read_at]
+		mov	edx,[rbp-16]
+		unframe
+
+	; format of the window's images: FP16 scRGB when the display is in HDR mode and the driver
+	; offers it, else 8 bits, sRGB-encoded by the shader
+	gfx.vk_format:
+		frame
+		mov	dword [vk.count],32
+		vk	vkGetPhysicalDeviceSurfaceFormatsKHR, [vk.physical], [vk.surface], addr vk.count, addr vk.formats
+		lea	rdx,[vk.formats]
+		xor	ecx,ecx
+		mov	byte [gfx.hdr],0
+	.deep:	cmp	ecx,[vk.count]
+		jae	.plain
+		mov	rax,[rdx+rcx*8]
+		cmp	rax,qword [vk.scrgb]
+		je	.offered
+		inc	ecx
+		jmp	.deep
+	.offered:
+		mov	byte [gfx.hdr],1
+		cmp	byte [gfx.hdr_out],0
+		jne	.picked
+	.plain: xor	ecx,ecx
+	.format:
+		cmp	ecx,[vk.count]
+		jae	.first
+		mov	rax,[rdx+rcx*8]
+		cmp	eax,44
+		je	.picked
+		cmp	eax,37
+		je	.picked
+		inc	ecx
+		jmp	.format
+	.first: mov	rax,[rdx]
+	.picked:
+		mov	[vk.swapchain_info+36],rax
 		unframe
 
 	; swapchain for the present size of the window; gfx.hidden when there is none
 	gfx.vk_swapchain:
-		frame
+		bigframe 160
 		mov	byte [gfx.resized],0
 		vk	vkDeviceWaitIdle, [vk.device]
 		vk	vkGetPhysicalDeviceSurfaceCapabilitiesKHR, [vk.physical], [vk.surface], addr vk.capabilities
@@ -391,15 +630,6 @@ macro gfx_api.code
 		mov	byte [gfx.hidden],0
 		mov	[vk.swapchain_info+44],eax
 		mov	[vk.swapchain_info+48],edx
-		mov	[vk.blit+84],eax
-		mov	[vk.blit+88],edx
-		xor	ecx,ecx 			; nearest, unless it has to be scaled
-		cmp	eax,dword [gfx.w]
-		setne	cl
-		cmp	edx,dword [gfx.h]
-		setne	dl
-		or	cl,dl
-		mov	[vk.blit_info+56],ecx
 		mov	eax,[vk.capabilities]
 		inc	eax
 		mov	ecx,[vk.capabilities+4]
@@ -413,28 +643,36 @@ macro gfx_api.code
 		mov	[vk.swapchain_info+80],eax
 		mov	rax,[vk.surface]
 		mov	[vk.swapchain_info+24],rax
-		; format: BGRA8 or RGBA8 without conversion, else whatever comes first
-		mov	dword [vk.count],32
-		vk	vkGetPhysicalDeviceSurfaceFormatsKHR, [vk.physical], [vk.surface], addr vk.count, addr vk.formats
-		lea	rdx,[vk.formats]
-		xor	ecx,ecx
-	.format:
-		cmp	ecx,[vk.count]
-		jae	.first
-		mov	rax,[rdx+rcx*8]
-		cmp	eax,44
-		je	.picked
-		cmp	eax,37
-		je	.picked
-		inc	ecx
-		jmp	.format
-	.first: mov	rax,[rdx]
-	.picked:
-		mov	[vk.swapchain_info+36],rax
+		call	gfx.vk_format
+		; what is drawn into the window: as it is, or encoded, which takes another pipeline
+		mov	dword [vk.encode],0
+		mov	dword [vk.back_pipeline],0
+		mov	eax,[vk.swapchain_info+36]
+		cmp	eax,97
+		je	.format_done
+		mov	byte [gfx.hdr],0
+		mov	dword [vk.encode],512
+		mov	dword [vk.back_pipeline],GFX.BLENDS
+		cmp	eax,[vk.back_format]
+		je	.format_done
+		mov	[vk.back_format],eax
+		mov	[vk.color_format],eax
+		mov	ebx,GFX.BLENDS
+		lea	rsi,[vk.blends]
+		call	gfx.vk_pipeline
+	.format_done:
 		mov	rax,[vk.swapchain]
 		mov	[vk.swapchain_info+96],rax
 		vk	vkCreateSwapchainKHR, [vk.device], addr vk.swapchain_info, 0, addr vk.result
 		must	'Vulkan: cannot create the swapchain'
+		xor	ebx,ebx
+	.old:	cmp	ebx,[vk.nviews]
+		jae	.replaced
+		lea	rsi,[vk.swap_views+rbx*8]
+		vk	vkDestroyImageView, [vk.device], [rsi], 0
+		inc	ebx
+		jmp	.old
+	.replaced:
 		mov	rbx,[vk.swapchain]
 		mov	rax,[vk.result]
 		mov	[vk.swapchain],rax
@@ -442,7 +680,21 @@ macro gfx_api.code
 		jz	@f
 		vk	vkDestroySwapchainKHR, [vk.device], rbx, 0
 	@@:	mov	dword [vk.count],16
-		vk	vkGetSwapchainImagesKHR, [vk.device], [vk.swapchain], addr vk.count, addr vk.images
+		vk	vkGetSwapchainImagesKHR, [vk.device], [vk.swapchain], addr vk.count, addr vk.swap_images
+		mov	eax,[vk.count]
+		mov	[vk.nviews],eax
+		mov	eax,[vk.swapchain_info+36]
+		mov	[vk.view_info+36],eax
+		xor	ebx,ebx
+	.view:	lea	rsi,[vk.swap_images+rbx*8]
+		mov	rax,[rsi]
+		mov	[vk.view_info+24],rax
+		lea	rsi,[vk.swap_views+rbx*8]
+		vk	vkCreateImageView, [vk.device], addr vk.view_info, 0, rsi
+		must	'Vulkan: cannot create a view'
+		inc	ebx
+		cmp	ebx,[vk.nviews]
+		jb	.view
 	.done:	unframe
 
 	gfx.api_flip:
@@ -456,7 +708,7 @@ macro gfx_api.code
 	.acquire:
 		cmp	byte [gfx.hidden],0
 		jne	.hidden
-		mov	ecx,[vk.frame]
+		mov	ecx,[vk.flips]
 		lea	rdx,[vk.acquired]
 		mov	r9,[rdx+rcx*8]
 		mov	[vk.waits+16],r9
@@ -464,36 +716,41 @@ macro gfx_api.code
 		cmp	eax,-1000001004 		; out of date
 		je	.create
 		must	'Vulkan: cannot acquire an image'
+		mov	eax,[vk.swapchain_info+44]
+		mov	edx,[vk.swapchain_info+48]
+		mov	ecx,[vk.encode]
+		call	gfx.present_record
 		mov	ecx,[vk.index]
-		lea	rdx,[vk.images]
+		lea	rdx,[vk.swap_images]
 		mov	rax,[rdx+rcx*8]
 		mov	[vk.barrier_swap+64],rax
-		mov	[vk.blit_info+32],rax
+		lea	rdx,[vk.swap_views]
+		mov	rax,[rdx+rcx*8]
+		mov	[vk.views+8*GFX.BACK],rax
 		lea	rdx,[vk.rendered]
 		mov	rax,[rdx+rcx*8]
 		mov	[vk.signals+48+16],rax
 		mov	[vk.present_wait],rax
 
 		call	gfx.vk_begin
-		call	gfx.vk_draw
-		call	gfx.vk_canvas_barrier
-		; undefined -> transfer destination
-		mov	qword [vk.barrier_swap+16],1000h
+		; undefined -> attachment
+		mov	qword [vk.barrier_swap+16],400h
 		mov	qword [vk.barrier_swap+24],0
-		mov	qword [vk.barrier_swap+32],1000h
-		mov	qword [vk.barrier_swap+40],1000h
+		mov	qword [vk.barrier_swap+32],400h
+		mov	qword [vk.barrier_swap+40],100h
 		mov	dword [vk.barrier_swap+48],0
-		mov	dword [vk.barrier_swap+52],7
+		mov	dword [vk.barrier_swap+52],2
 		vk	vkCmdPipelineBarrier2, [vk.cb], addr vk.depend_swap
-		vk	vkCmdBlitImage2, [vk.cb], addr vk.blit_info
-		; transfer destination -> present
-		mov	qword [vk.barrier_swap+24],1000h
+		call	gfx.vk_draw
+		; attachment -> present
+		mov	qword [vk.barrier_swap+24],100h
 		mov	qword [vk.barrier_swap+32],0
 		mov	qword [vk.barrier_swap+40],0
-		mov	dword [vk.barrier_swap+48],7
+		mov	dword [vk.barrier_swap+48],2
 		mov	dword [vk.barrier_swap+52],1000001002
 		vk	vkCmdPipelineBarrier2, [vk.cb], addr vk.depend_swap
 		mov	ebx,1
+		mov	ecx,[vk.chunk]
 		call	gfx.vk_submit
 		vk	vkQueuePresentKHR, [vk.queue], addr vk.present_info
 		cmp	eax,-1000001004
@@ -503,18 +760,20 @@ macro gfx_api.code
 		must	'Vulkan: cannot present'
 		jmp	.turn
 	@@:	mov	byte [gfx.resized],1
-	.turn:	xor	dword [vk.frame],1
-		call	gfx.vk_wait
-		mov	eax,[vk.frame]
-		imul	eax,eax,GFX.MAX*GFX.SIZE
-		add	rax,[vk.memory]
-		mov	[gfx.batch],rax
+	.turn:	; no more than two pictures ahead
+		mov	ecx,[vk.flips]
+		lea	rdx,[vk.flipped]
+		mov	r8,[vk.time]
+		mov	[rdx+rcx*8],r8
+		xor	ecx,1
+		mov	[vk.flips],ecx
+		mov	rax,[rdx+rcx*8]
+		call	gfx.vk_wait_time
+		call	gfx.vk_turn
 		unframe
 	.hidden:
-		cmp	dword [gfx.count],0
-		je	@f
-		call	gfx.api_flush
-	@@:	api	Sleep, 15
+		call	gfx.submit
+		api	Sleep, 15
 		unframe
 
 	gfx.api_idle:
@@ -524,7 +783,7 @@ macro gfx_api.code
 end macro
 
 macro gfx_api.data
-	?FRAMES = GFX.FRAMES
+	?CHUNKS = GFX.CHUNKS
 	align 8
 	vk.app_info:
 		dd	0,0
@@ -539,10 +798,10 @@ macro gfx_api.data
 		dq	vk.app_info
 		dd	0,0
 		dq	0
-		dd	2,0
+		dd	3,0
 		dq	vk.instance_extensions
 	vk.instance_extensions:
-		dq	vk.ext_surface,vk.ext_win32
+		dq	vk.ext_surface,vk.ext_win32,vk.ext_colorspace
 	vk.surface_info:
 		dd	1000009000,0
 		dq	0
@@ -585,7 +844,8 @@ macro gfx_api.data
 		dq	0
 		db	76-16 dup 0
 		dd	1				; maintenance5
-		db	104-80 dup 0
+		db	96-80 dup 0
+		dd	1,0				; pushDescriptor
 	vk.buffer_info:
 		dd	12,0
 		dq	0
@@ -607,9 +867,9 @@ macro gfx_api.data
 	vk.image_info:
 		dd	14,0
 		dq	0
-		dd	0,1,37				; flags, 2D, RGBA8
+		dd	0,1,97				; flags, 2D, RGBA16F
 		dd	0,0,1, 1,1,1,0			; extent, mips, layers, samples, optimal
-		dd	11h,0,0,0			; color attachment, transfer source
+		dd	17h,0,0,0			; attachment, sampled, copied from and to
 		dq	0
 		dd	0,0
 	vk.view_info:
@@ -617,15 +877,23 @@ macro gfx_api.data
 		dq	0
 		dd	0,0
 		dq	0
-		dd	1,37, 0,0,0,0, 1,0,1,0,1,0
+		dd	1,97, 0,0,0,0, 1,0,1,0,1,0
 	vk.push_range:
-		dd	11h,0,16
+		dd	11h,0,24
 	align 8
+	vk.set_binding:
+		dd	0,2,1,10h			; sampled image, for the fragment shader
+		dq	0
+	vk.set_info:
+		dd	32,0
+		dq	0
+		dd	1,1				; push descriptors
+		dq	vk.set_binding
 	vk.layout_info:
 		dd	30,0
 		dq	0
-		dd	0,0
-		dq	0
+		dd	0,1
+		dq	vk.set_layout
 		dd	1,0
 		dq	vk.push_range
 	vk.shader_info:
@@ -670,7 +938,7 @@ macro gfx_api.data
 		dq	0
 		dd	0,0
 	vk.blend_attachment:
-		dd	1, 6,7,0, 1,7,0, 15		; source alpha, its complement; one
+		dd	1, 1,7,0, 1,7,0, 15
 	vk.blend_state:
 		dd	26,0
 		dq	0
@@ -684,7 +952,7 @@ macro gfx_api.data
 		dq	0
 		dd	0,2
 		dq	vk.dynamic_states
-	vk.color_format dd 37,0
+	vk.color_format dd 97,0
 	vk.rendering_info:
 		dd	1000044002,0
 		dq	0
@@ -727,14 +995,27 @@ macro gfx_api.data
 		dq	0
 		dd	1,0
 		dq	0
-	vk.barrier_canvas:
-		dd	1000314002,0
+	vk.barrier_all:
+		dd	1000314000,0
 		dq	0
 		dq	10000h,10000h,10000h,18000h	; all commands, memory writes -> all
+	vk.depend_all:
+		dd	1000314003,0
+		dq	0
+		dd	0,1
+		dq	vk.barrier_all
+		dd	0,0
+		dq	0
+		dd	0,0
+		dq	0
+	vk.barrier_image:			; a new one
+		dd	1000314002,0
+		dq	0
+		dq	0,0,10000h,18000h
 		dd	0,1,-1,-1
 		dq	0
 		dd	1,0,1,0,1,0
-	vk.depend_canvas:
+	vk.depend_image:
 		dd	1000314003,0
 		dq	0
 		dd	0,0
@@ -742,7 +1023,7 @@ macro gfx_api.data
 		dd	0,0
 		dq	0
 		dd	1,0
-		dq	vk.barrier_canvas
+		dq	vk.barrier_image
 	vk.barrier_swap:
 		dd	1000314002,0
 		dq	0
@@ -789,8 +1070,8 @@ macro gfx_api.data
 		dd	0,0,0,0,0,1.0
 	vk.scissor:
 		dd	0,0,0,0
-	vk.push:
-		dq	0,0
+	vk.push:				; records, curves, size of the target
+		dq	0,0,0
 	vk.copy:
 		dd	1000337009,0
 		dq	0,0
@@ -802,26 +1083,39 @@ macro gfx_api.data
 		dq	0
 		dd	1,0
 		dq	vk.copy
-	vk.blit:
-		dd	1000337008,0
-		dq	0
-		dd	1,0,0,1, 0,0,0, 0,0,1
-		dd	1,0,0,1, 0,0,0, 0,0,1
-	vk.blit_info:
-		dd	1000337004,0
+	vk.upload_info:
+		dd	1000337002,0
+		dq	0,0,0
+		dd	1,1
+		dq	vk.copy
+	vk.whole:
+		dd	1,0,1,0,1,0
+	vk.nothing:
+		dd	0,0,0,0
+	vk.texture_info:
 		dq	0,0
 		dd	1,0
-		dq	0
-		dd	7,1
-		dq	vk.blit
-		dd	0,0
+	vk.write:
+		dd	35,0
+		dq	0,0
+		dd	0,0,1,2
+		dq	vk.texture_info,0,0
+	; source and destination factor, the same for alpha: alpha, add, multiply, screen, erase
+	vk.blends:
+		dd	1,7,1,7
+		dd	1,1,0,1
+		dd	4,7,0,1
+		dd	1,3,1,7
+		dd	0,7,0,7
+	vk.scrgb:
+		dd	97,1000104002
 	vk.command_info:
 		dd	1000314006,0
 		dq	0,0
 		dd	0,0
 	vk.waits:
 		dd	1000314005,0
-		dq	0,0,0,1000h
+		dq	0,0,0,400h
 		dd	0,0
 	vk.signals:
 		dd	1000314005,0
@@ -849,7 +1143,7 @@ macro gfx_api.data
 		dq	0
 		dd	0,0
 		dq	0
-		dd	0,0,0, 0,0, 1,2,0,0,0		; count, format, space, extent, layers, transfer dst
+		dd	0,0,0, 0,0, 1,10h,0,0,0 	; count, format, space, extent, layers, attachment
 		dq	0
 		dd	1,1,2,1 			; transform, opaque, FIFO, clipped
 		dq	0
@@ -864,6 +1158,7 @@ macro gfx_api.data
 	vk.title db 'Vulkan 1.4, ',0
 	vk.ext_surface db 'VK_KHR_surface',0
 	vk.ext_win32 db 'VK_KHR_win32_surface',0
+	vk.ext_colorspace db 'VK_EXT_swapchain_colorspace',0
 	vk.ext_swapchain db 'VK_KHR_swapchain',0
 	vk.entry_vertex db 'vertexMain',0
 	vk.entry_fragment db 'fragmentMain',0
@@ -887,34 +1182,21 @@ macro gfx_api.data
 	end macro
 	gfx_api.functions slot_functions
 	purge slot_functions
-	vk.instance: rq 1
-	vk.surface: rq 1
-	vk.physical: rq 1
-	vk.device: rq 1
-	vk.queue: rq 1
-	vk.family: rq 1
+	iterate name, instance,surface,physical,device,queue,family,buffer,allocated,memory,mapped,address,readback,readback_memory,	\
+			read_at,read_size,set_layout,layout,cb,timeline,time,wait_value,present_wait,swapchain,result
+		vk.name: rq 1
+	end iterate
 	vk.devices: rq 8
-	vk.records: rq 1
-	vk.readback: rq 1
-	vk.memory: rq 1
-	vk.pixels: rq 1
-	vk.mapped: rq 1
-	vk.address: rq 1
-	vk.canvas: rq 1
-	vk.layout: rq 1
-	vk.pipeline: rq 1
-	vk.cb: rq 1
-	vk.pools: rq FRAMES
-	vk.commands: rq FRAMES
-	vk.acquired: rq FRAMES
-	vk.times: rq FRAMES
-	vk.timeline: rq 1
-	vk.time: rq 1
-	vk.wait_value: rq 1
-	vk.present_wait: rq 1
-	vk.swapchain: rq 1
-	vk.result: rq 1
-	vk.images: rq 16
+	vk.pipelines: rq GFX.BLENDS+1
+	vk.pools: rq CHUNKS+1
+	vk.commands: rq CHUNKS+1
+	vk.acquired: rq CHUNKS+1
+	vk.times: rq CHUNKS+1
+	vk.flipped: rq 2
+	vk.images: rq GFX.IMAGES
+	vk.views: rq GFX.IMAGES
+	vk.swap_images: rq 16
+	vk.swap_views: rq 16
 	vk.rendered: rq 16
 	vk.formats: rq 32
 	vk.requirements: rq 3
@@ -923,7 +1205,9 @@ macro gfx_api.data
 	vk.family_properties: rd 16*6
 	vk.count: rd 1
 	vk.index: rd 1
-	vk.frame: rd 1
+	iterate name, chunk,flips,target,bound_pipeline,bound_texture,back_pipeline,back_format,encode,nviews
+		vk.name: rd 1
+	end iterate
 	align 8
 	vk.properties: rb 824
 	vk.memory_properties: rb 520

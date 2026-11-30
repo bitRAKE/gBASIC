@@ -38,6 +38,7 @@ instructions inside a projection.
 | `p.field n` | p → p | address of field `n` of the record there |
 | `p.index c` | p i → p | address of an element, `c` = code of its type |
 | `T.get` `T.put` | p → T, p T → | what is at an address; `b.get` gives, and `b.put` takes, an i |
+| `p.blob n` `i.blob n` | → p, → i | address and size of embedded file `n` |
 | plain operations | | listed with their signatures in `core.g` (`BASIC.operations`) |
 | `d.read` `s.read` `x.restore` `x.restore_at l` | | DATA |
 | `x.label l` `x.jump l` | | |
@@ -72,6 +73,7 @@ Complete before the first operation is replayed.
   with its limits, which follow it in the parameter list.
 - `NTYP`, `typ.t.name|first|count`, `NFLD`, `fld.n.name|code|owner`. `layout_types` computes `typ.t.size|align` and `fld.n.offset` for strings of
   `LW` bytes.
+- `NBLOB`, `blob.n.path|size`, contents in the area `blobs.n`
 - `NPROC`, `proc.p.name|ret|res|argc` – `ret` is a type letter or `none`, `res` the result symbol
 - `NKON`, `kon.k` – integer, float or string value
 - `NDATA`, `dat.n.kon|str` – DATA items; `labn.l.data` is the index at a label
@@ -85,13 +87,16 @@ Complete before the first operation is replayed.
 
 ## Writing an add-on
 
-An add-on brings statements, functions and IR operations of its own; `gfx/` is one. It consists of
+An add-on brings statements, functions and IR operations of its own, and has a folder of its own under `basic`; `gfx` is one. `build`
+finds what is in there by its short name. It consists of
 
 1. a table of operations in the form of `BASIC.operations`, with a class letter of its own (`g`), and
    `define ADDONS 'path'` naming
 2. the language part, which `basic.g` includes at its end, in namespace `BASIC`, when everything it needs is defined:
    `define fn.NAME? arguments : result : operation` and `calminstruction stmt.NAME?`;
-3. for each target an implementation, included after the target. Native: define the operations, and redefine the macros
+3. where needed, functions that compile themselves (`define fn.NAME? custom : …` and `calminstruction fnx.NAME?`), and
+   `addon_ready` for what has to be finished once the program has been read;
+4. for each target an implementation, included after the target. Native: define the operations, and redefine the macros
    `addon_code`, `addon_data`, `addon_exit`, `addon_fatal` and `libraries`, calling the previous one. Wasm: number the
    table, declare its operations as imported, extend `all_tables`; the functions come with `addons` of `runBasic`.
 

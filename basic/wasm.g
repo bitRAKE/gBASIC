@@ -31,7 +31,10 @@ namespace BASIC
 		define DATS BASIC.dat
 		define FLDS BASIC.fld
 		define FRMS frm
-		iterate name, size,arms,arm,slot,kofs,vofs,imp,frm
+		define BLOBS BASIC.blob
+		define BLOBAREA BASIC.blobs
+		define BOFS bofs
+		iterate name, size,arms,arm,slot,kofs,vofs,imp,frm,bofs
 			?name = 0
 		end iterate
 		define SIZES size
@@ -72,6 +75,7 @@ namespace BASIC
 		?TD = 0
 		?FP = 0
 		?FSIZE = 0
+		?AT0 = 0
 		?TB = 0
 		?INFN = 0
 		?NAMED = 0
@@ -621,6 +625,22 @@ namespace BASIC
 			call	where, id
 		end calminstruction
 
+		calminstruction p.blob id
+			local	o
+			call	truth
+			arrange o, BOFS.id
+			compute o, o
+			call	const_, o
+		end calminstruction
+
+		calminstruction i.blob id
+			local	n
+			call	truth
+			arrange n, BLOBS.id.=size
+			compute n, n
+			call	const_, n
+		end calminstruction
+
 		calminstruction p.field id
 			local	o
 			arrange o, FLDS.id.=offset
@@ -1086,7 +1106,17 @@ namespace BASIC
 			compute p, p + lengthof v
 		 knext: compute i, i+1
 			jump	kons
-		 kdone: compute MEMSTART, p
+		 kdone: compute i, 0
+		  blob: check	i < BASIC.NBLOB
+			jno	bdone
+			compute p, (p+7) and not 7
+			arrange a, BOFS.i
+			publish a, p
+			arrange a, BLOBS.i.=size
+			compute p, p + a
+			compute i, i+1
+			jump	blob
+		 bdone: compute MEMSTART, p
 			compute p, (p+7) and not 7
 			compute g, 2
 			compute i, 0
@@ -1253,6 +1283,7 @@ namespace BASIC
 			emit	1, 0Bh
 			compute n, MEMSTART - DATA0
 			call	u, n
+			compute AT0, $
 			compute i, 0
 		  item: check	i < BASIC.NDATA
 			jno	items
@@ -1287,7 +1318,25 @@ namespace BASIC
 			emit	lengthof v, v
 		 knext: compute i, i+1
 			jump	kons
-		  done: call	endsection, t
+		  done: compute i, 0
+		  blob: check	i < BASIC.NBLOB
+			jno	bdone
+			; the memory at $ is DATA0 + $ - AT0
+			arrange a, BOFS.i
+			compute n, a - DATA0 - ($ - AT0)
+			check	n
+			jno	tight
+			emit	n, 0
+		 tight: arrange a, BLOBS.i.=size
+			compute n, a
+			arrange a, BLOBAREA.i
+			check	n
+			jno	bnext
+			load	v, a:0, n
+			emit	n, v
+		 bnext: compute i, i+1
+			jump	blob
+		 bdone: call	endsection, t
 		end calminstruction
 	end namespace
 	define TARGETS wasm

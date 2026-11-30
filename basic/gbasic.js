@@ -129,7 +129,7 @@ async function runBasic(bytes, io) {
 
 	let waits = false;
 	for (const addon of io.addons || []) {
-		const { imports, suspending = [] } = addon({ make, take, fail, illegal });
+		const { imports, suspending = [] } = addon({ make, take, fail, illegal, memory: () => memory });
 		Object.assign(g, imports);
 		for (const name of suspending) {
 			if (WebAssembly.Suspending) { g[name] = new WebAssembly.Suspending(imports[name]); waits = true; }

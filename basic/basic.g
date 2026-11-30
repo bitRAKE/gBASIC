@@ -164,7 +164,7 @@ end calminstruction
 ; ---- program database ----------------------------------------------------------
 ; Anchors are defined before use so that every reference is resolved here.
 
-iterate name, var,lab,labn,kon,proc,fwd,con,res,stmt,fn,typ,typn,fld,fldn,blob
+iterate name, var,lab,labn,kon,proc,fwd,con,res,stmt,fn,typ,typn,fld,fldn,blob,blobs,fnx
 	?name = 0
 end iterate
 ; VAR.scope.name?  -> symbol id
@@ -196,6 +196,10 @@ define FLDN fldn
 define FLD fld
 ; BLOB.id.path     -> file that becomes part of the program
 define BLOB blob
+; BLOBAREA.id	   -> its contents, an addressing space
+define BLOBAREA blobs
+; FNX.word?	   -> instruction that compiles a function's call, where FN says "custom"
+define FNX fnx
 
 ?NSYM = 0
 ?NLAB = 0
@@ -634,6 +638,24 @@ calminstruction newkon
 	gboops	'gBASIC: number is too large for SINGLE'
   fits: arrange a, KON.NKON
 	publish a:, AV
+end calminstruction
+
+; the file named AV becomes part of the program -> BLOBID
+?BLOBID = 0
+calminstruction newblob
+	local	a, n
+	compute BLOBID, NBLOB
+	compute NBLOB, NBLOB+1
+	arrange a, BLOB.BLOBID.=path
+	publish a:, AV
+	arrange n, BLOBAREA.BLOBID
+	gbout	=virtual =at 0
+	gbout	n::
+	gbout	=file a
+	compute AV, $
+	gbasm	end virtual
+	arrange a, BLOB.BLOBID.=size
+	publish a, AV
 end calminstruction
 
 calminstruction dummy			; operand that keeps a faulty line going
@@ -1408,7 +1430,12 @@ builtin:
 	arrange t, FN.r?
 	transform t
 	match	SIG : k : o, t
-	match	=none, SIG
+	match	=custom, SIG
+	jno	usual
+	arrange t, FNX.r?
+	assemble t
+	exit
+ usual: match	=none, SIG
 	jno	args
 	arrange SIG,
   args: match	=MID$?, r
@@ -4255,7 +4282,8 @@ intype: err	'gBASIC: unclosed TYPE at end of program'
 	jyes	lose
 	compute NPROC, 0
 	compute NDATA, 0
-    go: call	freeze
+    go: gbasm	addon_ready
+	call	freeze
 	; first registered projection owns the output file
   rev:	take	TSTK, TARGETS
 	jyes	rev
@@ -4290,8 +4318,13 @@ intype: err	'gBASIC: unclosed TYPE at end of program'
   done:
 end calminstruction
 
-irpv file, ADDONS
-	include file
+; add-ons finish what the replay needs: they redefine this and call the previous one
+macro addon_ready
+end macro
+
+; the name must not occur in these files: it is replaced there as well
+irpv addon_file_name, ADDONS
+	include addon_file_name
 end irpv
 
 ; the definitions above only gave the instructions something to bind to:

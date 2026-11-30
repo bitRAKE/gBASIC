@@ -1,0 +1,68 @@
+; text, images, layers, clipping, transformations, blending: vulkan, opengl, dx12 or webgl
+OPTION GUI
+CONST W = 900, H = 560, PI = 3.1415927
+SCREEN W, H, "gBASIC compose"
+
+; a stamp, drawn once
+stamp% = IMAGE(128, 128)
+TARGET stamp%
+FOR i = 0 TO 11
+	COLOR 0.5 + 0.5 * COS(i / 2), 0.5 + 0.5 * COS(i / 2 - 2), 0.5 + 0.5 * COS(i / 2 + 2)
+	RECT 4 + i * 5, 4 + i * 5, 120 - i * 10, 120 - i * 10, 24 - i * 2
+NEXT
+COLOR 1, 1, 1 : FONT 0, 44 : TEXT 64 - TEXTWIDTH("gB") / 2, 38, "gB"
+TARGET
+
+light% = IMAGE(W, H) : spot% = IMAGE(W, H)
+tale$ = "Every letter is drawn by the fragment shader," + CHR$(10) + "from the curves of the font." + CHR$(10) + CHR$(10) + \
+	"It stays sharp at any size" + CHR$(10) + "and at any angle." + CHR$(10) + CHR$(10) + "Scroll by waiting."
+DO
+	t = TIMER
+	CLEAR 0.07, 0.08, 0.12
+
+	; a wheel of stamps: PUSH and POP keep the transformation
+	PUSH
+	TRANSLATE 230, 290 : ROTATE t * 0.3
+	FOR i% = 0 TO 7
+		PUSH
+		ROTATE i% * PI / 4 : TRANSLATE 150, 0 : ROTATE -t * 0.9 : SCALE 0.55 + 0.15 * SIN(t + i%)
+		DRAW stamp%, -64, -64
+		POP
+	NEXT
+	ROTATE -t * 0.6 : COLOR 1, 0.9, 0.5 : FONT 0, 26
+	TEXT -TEXTWIDTH("gBASIC") / 2, -TEXTHEIGHT / 2, "gBASIC"
+	POP
+
+	; a panel: what moves inside does not leave it
+	PUSH
+	COLOR 0.16, 0.18, 0.26 : RECT 470, 60, 380, 200, 18
+	COLOR 0.4, 0.5, 0.8, 0.7 : LINE 486, 100, 834, 100
+	COLOR 1, 1, 1 : FONT 0, 18 : TEXT 490, 70, "a clipped panel"
+	CLIP 480, 108, 360, 142
+	COLOR 0.8, 0.85, 1 : FONT 0, 17
+	TEXT 490, 200 - (t * 20 - INT(t * 20 / 260) * 260), tale$
+	POP
+
+	; light adds up, on a layer of its own
+	PUSH
+	TARGET light% : CLEAR : BLEND ADD
+	FOR i% = 0 TO 2
+		a = t * 0.8 + i% * 2 * PI / 3
+		COLOR 0.9 * (i% = 0) * -1, 0.9 * (i% = 1) * -1, 0.9 * (i% = 2) * -1
+		DISC 660 + COS(a) * 46, 400 + SIN(a) * 46, 74
+	NEXT
+	TARGET : BLEND SCREEN : COLOR 1, 1, 1 : DRAW light%, 0, 0
+	POP
+
+	; the lamp: darkness with a hole
+	PUSH
+	TARGET spot% : CLEAR 0, 0, 0, 0.55
+	BLEND ERASE
+	FOR r = 150 TO 60 STEP -6 : COLOR 1, 1, 1, 0.2 : DISC MOUSEX, MOUSEY, r : NEXT
+	TARGET : BLEND ALPHA : COLOR 1, 1, 1 : IF MOUSEB THEN DRAW spot%, 0, 0
+	POP
+
+	COLOR 1, 1, 1, 0.8 : FONT 0, 15
+	TEXT 16, 12, GPU$ + CHR$(10) + "HEADROOM " + STR$(HEADROOM) + ", hold a mouse button for the lamp"
+	FLIP
+LOOP UNTIL CLOSED OR KEY(27)

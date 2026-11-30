@@ -254,6 +254,12 @@ namespace BASIC
 			end calminstruction
 		end iterate
 
+		iterate <t,k>, p,T_P, i,T_I
+			calminstruction t.blob id
+				err	'gBASIC: the C projection has no embedded files'
+			end calminstruction
+		end iterate
+
 		calminstruction p.store id
 			local	s
 			compute D, D-1

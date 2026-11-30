@@ -2,7 +2,7 @@ SCREEN 320, 240, "gBASIC window events"
 n% = 0
 DO
 	n% = n% + 1
-	CLS 0, 0, 0.3 : COLOR 1, 0.5, 0 : DISC 160 + SIN(n% / 20) * 100, 120, 20
+	CLEAR 0, 0, 0.3 : COLOR 1, 0.5, 0 : DISC 160 + SIN(n% / 20) * 100, 120, 20
 	FLIP
 LOOP UNTIL CLOSED OR n% > 4000
 PRINT GPU$, " frames ", n% > 60, " closed ", CLOSED, " ", POINT(0, 0)

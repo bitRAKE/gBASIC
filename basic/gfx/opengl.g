@@ -16,10 +16,10 @@ end macro
 
 macro gfx_api.functions do
 	do wglCreateContextAttribsARB,wglSwapIntervalEXT,glCreateFramebuffers,glNamedFramebufferTexture,glCreateTextures,glTextureStorage2D,	\
-		glCreateBuffers,glNamedBufferStorage,glMapNamedBufferRange,glBindBufferRange,glCreateShader,glShaderBinary,glSpecializeShader,	\
-		glGetShaderiv,glCreateProgram,glAttachShader,glLinkProgram,glGetProgramiv,glProgramUniform2fv,glUseProgram,			\
-		glCreateVertexArrays,glBindVertexArray,glBindFramebuffer,glDrawArraysInstanced,glBlitNamedFramebuffer,glBlendFuncSeparate,	\
-		glFenceSync,glClientWaitSync,glDeleteSync,glGetTextureSubImage,glDebugMessageCallback
+		glCreateBuffers,glNamedBufferStorage,glMapNamedBufferRange,glBindBufferRange,glBindBufferBase,glCreateShader,glShaderBinary,	\
+		glSpecializeShader,glGetShaderiv,glCreateProgram,glAttachShader,glLinkProgram,glGetProgramiv,glProgramUniform4fv,glUseProgram,	\
+		glCreateVertexArrays,glBindVertexArray,glBindFramebuffer,glDrawArraysInstanced,glBlendFuncSeparate,glBindTextureUnit,		\
+		glTextureSubImage2D,glClearTexImage,glGetTextureImage,glFenceSync,glClientWaitSync,glDeleteSync,glDebugMessageCallback
 end macro
 
 macro gl function*, args&
@@ -83,30 +83,27 @@ macro gfx_api.code
 		cmp	dword [gl.status],0
 		jne	@f
 		fail	'OpenGL: the program does not link'
-	@@:	gl	glProgramUniform2fv, [gl.program], 0, 1, addr gfx.fsize
-		gl	glUseProgram, [gl.program]
+	@@:	gl	glUseProgram, [gl.program]
 
-		; canvas, its top row is row 0
-		gl	glCreateTextures, 0DE1h, 1, addr gl.canvas
-		gl	glTextureStorage2D, [gl.canvas], 1, 8058h, [gfx.w], [gfx.h]
-		gl	glCreateFramebuffers, 1, addr gl.target
-		gl	glNamedFramebufferTexture, [gl.target], 8CE0h, [gl.canvas], 0
-		gl	glBindFramebuffer, 8D40h, [gl.target]
-		api	glViewport, 0, 0, [gfx.w], [gfx.h]
-
-		; records: one persistently mapped buffer
-		gl	glCreateBuffers, 1, addr gl.buffer
-		gl	glNamedBufferStorage, [gl.buffer], GFX.FRAMES*GFX.MAX*GFX.SIZE, 0, 0C2h
-		gl	glMapNamedBufferRange, [gl.buffer], 0, GFX.FRAMES*GFX.MAX*GFX.SIZE, 0C2h
+		; records: one persistently mapped buffer; curves: another one that never changes
+		gl	glCreateBuffers, 2, addr gl.buffers
+		gl	glNamedBufferStorage, [gl.records], GFX.CHUNKS*GFX.MAX*GFX.SIZE, 0, 0C2h
+		gl	glMapNamedBufferRange, [gl.records], 0, GFX.CHUNKS*GFX.MAX*GFX.SIZE, 0C2h
 		must_have 'OpenGL: cannot map the record buffer'
 		mov	[gl.memory],rax
 		mov	[gfx.batch],rax
+		mov	rsi,[gfx.font_data]
+		mov	edi,[rsi+8]
+		shl	edi,3
+		mov	eax,[rsi+4]
+		add	rsi,rax
+		gl	glNamedBufferStorage, [gl.curves], rdi, rsi, 0
+		gl	glBindBufferBase, 90D2h, 1, [gl.curves]
 
 		gl	glCreateVertexArrays, 1, addr gl.array
 		gl	glBindVertexArray, [gl.array]
 		api	glEnable, 0BE2h
 		api	glDisable, 0BD0h
-		gl	glBlendFuncSeparate, 302h, 303h, 1, 303h
 		unframe
 
 	gfx.gl_load:
@@ -122,69 +119,188 @@ macro gfx_api.code
 		purge load_functions
 		unframe
 
-	gfx.gl_draw:
-		frame
-		mov	eax,[gl.frame]
-		imul	r9d,eax,GFX.MAX*GFX.SIZE
-		gl	glBindBufferRange, 90D2h, 0, [gl.buffer], r9, GFX.MAX*GFX.SIZE
-		mov	r9d,[gfx.count]
-		test	r9d,r9d
-		jz	@f
-		gl	glDrawArraysInstanced, 4, 0, 6, r9
-	@@:	unframe
-
-	gfx.api_flush:
-		frame
-		call	gfx.gl_draw
-		api	glFinish
+	; image ECX, RDX = its pixels or 0
+	gfx.api_image:
+		bigframe 128
+		mov	ebx,ecx
+		mov	rsi,rdx
+		gl	glCreateTextures, 0DE1h, 1, addr gl.status
+		mov	edi,[gl.status]
+		lea	rdx,[gl.images]
+		mov	[rdx+rbx*4],edi
+		lea	rdx,[gfx.iw]
+		mov	r12d,[rdx+rbx*4]
+		lea	rdx,[gfx.ih]
+		mov	r13d,[rdx+rbx*4]
+		gl	glTextureStorage2D, rdi, 1, 881Ah, r12, r13
+		test	rsi,rsi
+		jz	.clear
+		gl	glTextureSubImage2D, rdi, 0, 0, 0, r12, r13, 1908h, 140Bh, rsi
+		jmp	.target
+	.clear: gl	glClearTexImage, rdi, 0, 1908h, 1406h, 0
+	.target:
+		gl	glCreateFramebuffers, 1, addr gl.status
+		mov	esi,[gl.status]
+		lea	rdx,[gl.targets]
+		mov	[rdx+rbx*4],esi
+		gl	glNamedFramebufferTexture, rsi, 8CE0h, rdi, 0
 		unframe
 
-	gfx.api_flip:
+	; the runs of this chunk
+	gfx.gl_draw:
 		bigframe 128
-		call	gfx.gl_draw
-		cmp	byte [gfx.hidden],0
-		jne	.hidden
-		mov	eax,[gfx.client]
-		mov	edx,[gfx.client+4]
-		mov	ecx,2601h		; GL_LINEAR
-		cmp	eax,dword [gfx.w]
+		mov	eax,[gl.chunk]
+		imul	r9d,eax,GFX.MAX*GFX.SIZE
+		gl	glBindBufferRange, 90D2h, 0, [gl.records], r9, GFX.MAX*GFX.SIZE
+		xor	ebx,ebx
+		mov	dword [gl.bound],-1
+	.run:	cmp	ebx,[gfx.nruns]
+		jae	.done
+		mov	esi,ebx
+		shl	esi,4
+		lea	rax,[gfx.runs]
+		add	rsi,rax
+		; first record, 1 or -1, size
+		cvtsi2ss xmm0,dword [rsi]
+		movss	[gl.view+12],xmm0
+		mov	edi,[rsi+4]
+		lea	rdx,[gfx.iw]
+		cvtsi2ss xmm0,dword [rdx+rdi*4]
+		movss	[gl.view],xmm0
+		lea	rdx,[gfx.ih]
+		cvtsi2ss xmm0,dword [rdx+rdi*4]
+		movss	[gl.view+4],xmm0
+		mov	dword [gl.view+8],3F800000h
+		cmp	edi,GFX.BACK
 		jne	@f
-		cmp	edx,dword [gfx.h]
-		jne	@f
-		dec	ecx			; GL_NEAREST
-	@@:	mov	ebx,eax
-		mov	esi,edx
-		mov	edi,ecx
-		gl	glBlitNamedFramebuffer, [gl.target], 0, 0, 0, [gfx.w], [gfx.h], 0, rsi, rbx, 0, 4000h, rdi
-		api	SwapBuffers, [gl.dc]
-		jmp	.done
-	.hidden:
-		api	Sleep, 15
-	.done:	gl	glFenceSync, 9117h, 0
-		mov	ecx,[gl.frame]
+		mov	dword [gl.view+8],0BF800000h
+	@@:	gl	glProgramUniform4fv, [gl.program], 0, 1, addr gl.view
+		cmp	edi,[gl.bound]
+		je	.bound
+		mov	[gl.bound],edi
+		xor	r12d,r12d
+		cmp	edi,GFX.BACK
+		je	@f
+		lea	rdx,[gl.targets]
+		mov	r12d,[rdx+rdi*4]
+	@@:	gl	glBindFramebuffer, 8D40h, r12
+		lea	rdx,[gfx.iw]
+		mov	r8d,[rdx+rdi*4]
+		lea	rdx,[gfx.ih]
+		mov	r9d,[rdx+rdi*4]
+		api	glViewport, 0, 0, r8, r9
+	.bound: mov	eax,[rsi+8]
+		lea	rdx,[gl.images]
+		mov	r12d,[rdx+rax*4]
+		gl	glBindTextureUnit, 0, r12
+		mov	eax,[rsi+12]
+		shl	eax,4
+		lea	r12,[gl.blends]
+		add	r12,rax
+		mov	ecx,[r12]
+		mov	edx,[r12+4]
+		mov	r8d,[r12+8]
+		mov	r9d,[r12+12]
+		call	qword [gl.glBlendFuncSeparate]
+		; up to the next run, or to the last record
+		inc	ebx
+		mov	eax,[gfx.count]
+		cmp	ebx,[gfx.nruns]
+		jae	@f
+		mov	eax,[rsi+16]
+	@@:	sub	eax,[rsi]
+		jz	.run
+		mov	r12d,eax
+		gl	glDrawArraysInstanced, 4, 0, 6, r12
+		jmp	.run
+	.done:	unframe
+
+	; the next chunk: wait for what used it last
+	gfx.gl_turn:
+		frame
+		gl	glFenceSync, 9117h, 0
+		mov	ecx,[gl.chunk]
 		lea	rdx,[gl.sync]
 		mov	[rdx+rcx*8],rax
-		; next frame's memory: wait for what used it last
-		xor	ecx,1
-		mov	[gl.frame],ecx
+		inc	ecx
+		and	ecx,GFX.CHUNKS-1
+		mov	[gl.chunk],ecx
 		mov	rbx,[rdx+rcx*8]
 		mov	qword [rdx+rcx*8],0
 		test	rbx,rbx
 		jz	@f
 		gl	glClientWaitSync, rbx, 1, -1
 		gl	glDeleteSync, rbx
-	@@:	mov	eax,[gl.frame]
+	@@:	mov	eax,[gl.chunk]
 		imul	eax,eax,GFX.MAX*GFX.SIZE
 		add	rax,[gl.memory]
 		mov	[gfx.batch],rax
 		unframe
 
-	gfx.api_read:
+	gfx.api_submit:
+		frame
+		call	gfx.gl_draw
+		call	gfx.gl_turn
+		unframe
+
+	gfx.api_flip:
+		frame
+		cmp	byte [gfx.hidden],0
+		jne	.hidden
+		mov	eax,[gfx.client]
+		mov	edx,[gfx.client+4]
+		mov	ecx,512 			; the window's image is 8-bit sRGB
+		call	gfx.present_record
+		call	gfx.gl_draw
+		api	SwapBuffers, [gl.dc]
+		jmp	.done
+	.hidden:
+		call	gfx.gl_draw
+		api	Sleep, 15
+	.done:	call	gfx.gl_turn
+		; no more than two pictures ahead
+		mov	ecx,[gl.flips]
+		xor	ecx,1
+		mov	[gl.flips],ecx
+		lea	rdx,[gl.flipped]
+		mov	rbx,[rdx+rcx*8]
+		mov	qword [rdx+rcx*8],0
+		test	rbx,rbx
+		jz	@f
+		gl	glClientWaitSync, rbx, 1, -1
+		gl	glDeleteSync, rbx
+	@@:	gl	glFenceSync, 9117h, 0
+		mov	ecx,[gl.flips]
+		lea	rdx,[gl.flipped]
+		mov	[rdx+rcx*8],rax
+		unframe
+
+	gfx.api_read:			; ECX = image -> RAX, EDX = pitch
 		bigframe 128
 		mov	ebx,ecx
-		mov	esi,edx
-		gl	glGetTextureSubImage, [gl.canvas], 0, rbx, rsi, 0, 1, 1, 1, 1908h, 1401h, 4, addr gl.status
-		mov	eax,[gl.status]
+		lea	rdx,[gfx.iw]
+		mov	esi,[rdx+rbx*4]
+		lea	rdx,[gfx.ih]
+		mov	edi,[rdx+rbx*4]
+		imul	rdi,rsi
+		shl	rdi,3
+		shl	esi,3
+		cmp	rdi,[gl.pixels_size]
+		jbe	.fits
+		mov	[gl.pixels_size],rdi
+		mov	rbx,[gl.pixels_at]
+		test	rbx,rbx
+		jz	@f
+		api	VirtualFree, rbx, 0, 8000h
+	@@:	api	VirtualAlloc, 0, rdi, 3000h, 4
+		must_have 'Out of memory'
+		mov	[gl.pixels_at],rax
+	.fits:	mov	eax,[gfx.read_id]
+		lea	rdx,[gl.images]
+		mov	ebx,[rdx+rax*4]
+		gl	glGetTextureImage, rbx, 0, 1908h, 140Bh, rdi, [gl.pixels_at]
+		mov	rax,[gl.pixels_at]
+		mov	edx,esi
 		unframe
 
 	gfx.api_idle:
@@ -203,6 +319,12 @@ macro gfx_api.code
 			lea	r9,[run.written]
 			mov	qword [rsp+32],0
 			call	[imp.WriteFile]
+			mov	rcx,[run.hout]
+			lea	rdx,[gl.newline]
+			mov	r8d,2
+			lea	r9,[run.written]
+			mov	qword [rsp+32],0
+			call	[imp.WriteFile]
 			add	rsp,56
 		@@:	retn
 	end if
@@ -218,7 +340,15 @@ macro gfx_api.data
 	align 8
 	gl.attributes:
 		dd	2091h,4, 2092h,6, 9126h,1, 2094h,GFX.DEBUG, 0,0
+	; source and destination factor, the same for alpha: alpha, add, multiply, screen, erase
+	gl.blends:
+		dd	1,303h,1,303h
+		dd	1,1,0,1
+		dd	306h,303h,0,1
+		dd	1,301h,1,303h
+		dd	0,303h,0,303h
 	gl.title db 'OpenGL 4.6, ',0
+	gl.newline db 13,10
 	gl.main db 'main',0
 	align 4
 	gl.vert: file 'gfx/shaders/prim.vert.spv'
@@ -245,13 +375,21 @@ macro gfx_api.data
 	gl.program: rq 1
 	gl.shader: rq 1
 	gl.status: rq 1
-	gl.canvas: rq 1
-	gl.target: rq 1
-	gl.buffer: rq 1
+	gl.buffers:
+	gl.records: rd 1
+	gl.curves: rd 1
 	gl.array: rq 1
 	gl.memory: rq 1
-	gl.sync: rq GFX.FRAMES
-	gl.frame: rd 1
+	gl.pixels_at: rq 1
+	gl.pixels_size: rq 1
+	gl.sync: rq GFX.CHUNKS
+	gl.flipped: rq 2
+	gl.flips: rd 1
+	gl.chunk: rd 1
+	gl.bound: rd 1
+	gl.view: rd 4
+	gl.images: rd GFX.IMAGES
+	gl.targets: rd GFX.IMAGES
 end macro
 
 end namespace

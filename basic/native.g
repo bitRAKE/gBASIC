@@ -29,7 +29,7 @@ namespace native
 define ext 'exe'
 ?W = BITS/8
 
-iterate name, vars,lbl,prc,epi,S,F,G,run,slot,imp
+iterate name, vars,lbl,prc,epi,S,F,G,run,slot,imp,blb
 	?name = 0
 end iterate
 define VARS vars
@@ -48,6 +48,9 @@ define DATS BASIC.dat
 define FLDS BASIC.fld
 define TYPS BASIC.typ
 define RAWB BASIC.rawb
+define BLOBS BASIC.blob
+define BLOBAREA BASIC.blobs
+define BLBS blb
 
 if BITS = 64
 	define FP rbp
@@ -489,6 +492,21 @@ calminstruction p.addr id
 	call	address, id
 	gbout	=lea wax_, [ADDR]
 	compute R, R_STR
+end calminstruction
+
+calminstruction p.blob id		; data that is part of the program, and its size
+	call	flush_all
+	gbout	=lea wax_, [BLBS.id]
+	compute R, R_STR
+end calminstruction
+
+calminstruction i.blob id
+	local	n
+	call	flush_all
+	arrange n, BLOBS.id.=size
+	compute n, n
+	gbout	=mov =eax, n
+	compute R, R_INT
 end calminstruction
 
 calminstruction p.load id
@@ -1318,9 +1336,13 @@ calminstruction finish
 	gbasm	runtime
 	gbasm	addon_code
 	call	constants
+	call	blobs_
+	; what has a value first: space behind it does not take room in the file
 	gbasm	section '.data' data readable writeable
-	call	variables
+	gbasm	data_fixed
 	gbasm	addon_data
+	gbasm	data_space
+	call	variables
 	gbasm	imports
 end calminstruction
 
@@ -1383,6 +1405,29 @@ counted:
   done: emit	2, 0
 end calminstruction
 
+?SIXTEEN = 16
+calminstruction blobs_
+	local	i, a, n, d
+	compute i, 0
+  each: check	i < BASIC.NBLOB
+	jno	done
+	arrange a, BLBS.i
+	check	used a
+	jno	step
+	call	gap, SIXTEEN
+	gbout	BLBS.i:
+	arrange a, BLOBS.i.=size
+	compute n, a
+	check	n
+	jno	step
+	arrange a, BLOBAREA.i
+	load	d, a:0, n
+	emit	n, d
+  step: compute i, i+1
+	jump	each
+  done:
+end calminstruction
+
 calminstruction constants		; every constant that some instruction refers to
 	local	i, v, a
 	compute i, 0
@@ -1440,7 +1485,6 @@ end calminstruction
 
 calminstruction variables
 	local	i, a, n, t, size, j, o, k
-	gbasm	data_fixed
 	compute i, 0
   each: check	i < BASIC.NSYM
 	jno	done

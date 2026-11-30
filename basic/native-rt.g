@@ -182,6 +182,11 @@ macro native.data_fixed
  namespace BASIC.native
 	run.seed dd 327680
 	run.outn dd 0
+ end namespace
+end macro
+
+macro native.data_space
+ namespace BASIC.native
 	align 8
 	run.written: rb 8
 	run.hout: rb 8
