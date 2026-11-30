@@ -1,4 +1,5 @@
-; opengl.g -- graphics back-end: OpenGL 4.6 core, direct state access, SPIR-V shaders
+; opengl.g -- graphics back-end: OpenGL 4.6 core, direct state access, SPIR-V shaders; the
+;	window is FP16 where WGL_ARB_pixel_format_float offers that
 ;
 ;	fasm2 -i "include 'basic/x64.g'" -i "include 'basic/gfx/opengl.g'" -i "include 'basic/basic.g'" prog.gbas
 
@@ -12,10 +13,12 @@ namespace native
 macro gfx_api.libraries do
 	do OPENGL32, 'OPENGL32.DLL', wglCreateContext,wglMakeCurrent,wglDeleteContext,wglGetProcAddress,glViewport,glEnable,glDisable,glFinish,glGetString
 	do GDI32, 'GDI32.DLL', ChoosePixelFormat,SetPixelFormat,SwapBuffers
+	do GLUSER, 'USER32.DLL', DestroyWindow
 end macro
 
 macro gfx_api.functions do
-	do wglCreateContextAttribsARB,wglSwapIntervalEXT,glCreateFramebuffers,glNamedFramebufferTexture,glCreateTextures,glTextureStorage2D,	\
+	do wglCreateContextAttribsARB,wglChoosePixelFormatARB,wglSwapIntervalEXT,glGetNamedFramebufferAttachmentParameteriv,	\
+		glCreateFramebuffers,glNamedFramebufferTexture,glCreateTextures,glTextureStorage2D,	\
 		glCreateBuffers,glNamedBufferStorage,glMapNamedBufferRange,glBindBufferRange,glBindBufferBase,glCreateShader,glShaderBinary,	\
 		glSpecializeShader,glGetShaderiv,glCreateProgram,glAttachShader,glLinkProgram,glGetProgramiv,glProgramUniform4fv,glUseProgram,	\
 		glCreateVertexArrays,glBindVertexArray,glBindFramebuffer,glDrawArraysInstanced,glBlendFuncSeparate,glBindTextureUnit,		\
@@ -34,7 +37,12 @@ macro gfx_api.code
 
 	gfx.api_init:
 		bigframe 128
-		api	GetDC, [gfx.hwnd]
+		; A window gets its pixel format once, and the function that knows about the better
+		; ones needs a context first: that one belongs to a window that is thrown away.
+		api	CreateWindowExW, 0, addr gl.static, addr gl.static, 80000000h, 0, 0, 1, 1, 0, 0, [gfx.instance], 0
+		must_have 'OpenGL: cannot create a window'
+		mov	[gl.other],rax
+		api	GetDC, [gl.other]
 		mov	[gl.dc],rax
 		api	ChoosePixelFormat, [gl.dc], addr gl.pixels
 		mov	rdx,rax
@@ -45,13 +53,39 @@ macro gfx_api.code
 		api	wglMakeCurrent, [gl.dc], [gl.rc]
 		; the functions are asked for twice: the first context may be another driver's
 		call	gfx.gl_load
+		; FP16, which the desktop takes for scRGB on any display (WGL_ARB_pixel_format_float)
+		api	GetDC, [gfx.hwnd]
+		mov	[gl.dc],rax
+		mov	dword [gl.count],0
+		gl	wglChoosePixelFormatARB, [gl.dc], addr gl.deep, 0, 1, addr gl.format, addr gl.count
+		test	eax,eax
+		jz	.plain
+		cmp	dword [gl.count],0
+		je	.plain
+		mov	edx,[gl.format]
+		api	SetPixelFormat, [gl.dc], rdx, addr gl.pixels
+		test	eax,eax
+		jnz	.formatted
+	.plain: api	ChoosePixelFormat, [gl.dc], addr gl.pixels
+		mov	rdx,rax
+		api	SetPixelFormat, [gl.dc], rdx, addr gl.pixels
+	.formatted:
 		gl	wglCreateContextAttribsARB, [gl.dc], 0, addr gl.attributes
 		must_have 'OpenGL 4.6 is not available'
 		mov	rbx,rax
 		api	wglMakeCurrent, [gl.dc], rbx
 		api	wglDeleteContext, [gl.rc]
 		mov	[gl.rc],rbx
+		api	DestroyWindow, [gl.other]
 		call	gfx.gl_load
+		; what the window really has is what counts
+		gl	glGetNamedFramebufferAttachmentParameteriv, 0, 402h, 8211h, addr gl.status
+		mov	byte [gfx.hdr],1
+		cmp	dword [gl.status],1406h 	; GL_FLOAT
+		je	@f
+		mov	byte [gfx.hdr],0
+		mov	dword [gl.encode],512
+	@@:
 		gl	wglSwapIntervalEXT, 1
 		if GFX.DEBUG
 			gl	glDebugMessageCallback, addr gfx.gl_message, 0
@@ -249,7 +283,7 @@ macro gfx_api.code
 		jne	.hidden
 		mov	eax,[gfx.client]
 		mov	edx,[gfx.client+4]
-		mov	ecx,512 			; the window's image is 8-bit sRGB
+		mov	ecx,[gl.encode]
 		call	gfx.present_record
 		call	gfx.gl_draw
 		api	SwapBuffers, [gl.dc]
@@ -347,6 +381,9 @@ macro gfx_api.data
 		dd	306h,303h,0,1
 		dd	1,301h,1,303h
 		dd	0,303h,0,303h
+	gl.deep:				; window, OpenGL, double buffer, hardware, float, 16 bits each
+		dd	2001h,1, 2010h,1, 2011h,1, 2003h,2027h, 2013h,21A0h, 2015h,16, 2017h,16, 2019h,16, 201Bh,16, 0,0
+	gl.static dw 'S','T','A','T','I','C',0
 	gl.title db 'OpenGL 4.6, ',0
 	gl.newline db 13,10
 	gl.main db 'main',0
@@ -371,6 +408,7 @@ macro gfx_api.data
 	gfx_api.functions slot_functions
 	purge slot_functions
 	gl.dc: rq 1
+	gl.other: rq 1
 	gl.rc: rq 1
 	gl.program: rq 1
 	gl.shader: rq 1
@@ -386,6 +424,9 @@ macro gfx_api.data
 	gl.flipped: rq 2
 	gl.flips: rd 1
 	gl.chunk: rd 1
+	gl.encode: rd 1
+	gl.format: rd 1
+	gl.count: rd 1
 	gl.bound: rd 1
 	gl.view: rd 4
 	gl.images: rd GFX.IMAGES

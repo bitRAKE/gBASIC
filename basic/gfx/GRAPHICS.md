@@ -158,14 +158,15 @@ there and places six vertices around it, the fragment shader computes how much o
 canvas among them, are FP16, linear, premultiplied. Records with the same target, image and blend mode are one draw call. Four
 pieces of record memory take turns; a full one is submitted without waiting.
 
-`FLIP` draws the canvas into the window's image: FP16 scRGB where the display is in HDR mode and the driver offers such a
-surface, with white as bright as Windows shows it (SDR content brightness); otherwise 8 bits, encoded as sRGB. `HEADROOM`
-counts only what really reaches the display. Direct3D 12 and Vulkan can do HDR, OpenGL and WebGL here cannot.
+`FLIP` draws the canvas into the window's image. On a display in HDR mode that is FP16 scRGB, with white exactly as bright as
+Windows shows it in other windows (SDR content brightness); elsewhere, and where the driver has no such surface, 8 bits,
+encoded as sRGB. Direct3D 12 and Vulkan change the surface when the window is moved to another kind of display. OpenGL has one FP16 window
+for all of them (`WGL_ARB_pixel_format_float`), which the desktop converts itself. WebGL here is SDR. `HEADROOM` counts only what reaches the display.
 
 | | device API | shaders | |
 |---|---|---|---|
 | `vulkan.g` | Vulkan 1.4 | SPIR-V 1.6 | dynamic rendering, synchronization2, timeline semaphore, buffer addresses, push descriptors, maintenance5 |
-| `opengl.g` | OpenGL 4.6 core | SPIR-V | direct state access, persistent mapping |
+| `opengl.g` | OpenGL 4.6 core | SPIR-V | direct state access, persistent mapping, FP16 window |
 | `dx12.g` | Direct3D 12, `ID3D12Device10` | DXIL 6.6 | enhanced barriers, root descriptors, flip model |
 | `webgl.g`, `gfx.js` | WebGL 2 | GLSL ES 3.00 | `FLIP`, `IMAGE` and `LOADIMAGE` suspend the module: JavaScript Promise Integration |
 
@@ -184,6 +185,7 @@ back-ends share; its header lists the routines a back-end provides.
 
 `tests/gfx/pixels.py` draws random scenes of everything above with every back-end and compares each pixel with a software renderer of its own.
 The debug layers are on, any message is a failure, and mistakes are planted first to see that the layers report them.
+`tests/gfx/hdr.py` moves a window over all monitors and measures, by Desktop Duplication in FP16, the light that arrives there.
 `tests/gfx/window.ps1` resizes, minimizes, maximizes and closes the window of a running program.
 
 ## Limits
