@@ -44,11 +44,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *args): pass
 
+# A new profile of Edge signs in to the Windows user's Microsoft account by itself. For a test
+# that is wrong in itself, and a few hundred of them make Microsoft refuse the account with
+# "This application made too many requests". So: a guest, who reaches nothing but this server.
+ALONE = ["--guest", "--disable-sync", "--disable-background-networking", "--disable-component-update", "--no-default-browser-check",
+         "--no-service-autorun", "--disable-features=msImplicitSignin,msEdgeIdentityFeatures,msSeamlessAuth",
+         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]
+
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
     p = subprocess.Popen([browser, "--headless", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-first-run",
-                          "--disable-extensions", "--user-data-dir=" + d, "http://127.0.0.1:%d/" % server.server_port],
+                          "--disable-extensions", *ALONE, "--user-data-dir=" + d, "http://127.0.0.1:%d/" % server.server_port],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try: rc, body = result.get(timeout=60)
     except queue.Empty: rc, body = 98, b"no result from the browser\n"
