@@ -15,10 +15,10 @@ include 'table.g'
 namespace BASIC
 
 if ~ definite BITS
-	err 'gBASIC: include the target (basic-x64.g) before its graphics back-end'
+	err 'gBASIC: include the target (basic/x64.g) before its graphics back-end'
 	?BITS = 64
 else if BITS <> 64
-	err 'gBASIC: native graphics need basic-x64.g'
+	err 'gBASIC: native graphics need basic/x64.g'
 end if
 
 namespace native

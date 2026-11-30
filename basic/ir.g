@@ -1,4 +1,4 @@
-; basic-ir.g -- projection: readable listing of the IR
+; basic/ir.g -- projection: readable listing of the IR
 ;	alone it is the output file, after another projection it is a side file (.ir)
 
 include 'core.g'

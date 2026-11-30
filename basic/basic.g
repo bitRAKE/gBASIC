@@ -1,6 +1,6 @@
-; basic.g -- gBASIC language: parser, type checker, IR recorder
+; basic/basic.g -- gBASIC language: parser, type checker, IR recorder
 ;
-;	fasm2 -i "include 'basic-x64.g'" -i "include 'basic.g'" prog.gbas
+;	fasm2 -i "include 'basic/x64.g'" -i "include 'basic/basic.g'" prog.gbas
 ;
 ; The language never generates code. It records a typed stack-machine IR and,
 ; once the whole program has been read, replays it into every projection that
@@ -13,7 +13,7 @@
 ;     of recognition context and of names that could collide with anything
 
 if ~ defined gBASIC.core
-	err 'gBASIC: include a projection (basic-x64.g, basic-ir.g, ...) before basic.g'
+	err 'gBASIC: include a projection (basic/x64.g, basic/ir.g, ...) before basic/basic.g'
 end if
 
 namespace BASIC

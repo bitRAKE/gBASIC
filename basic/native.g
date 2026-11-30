@@ -1,4 +1,4 @@
-; native.g -- projection shared by basic-x86.g and basic-x64.g
+; native.g -- projection shared by x86.g and x64.g
 ;
 ; Expects:  BITS = 32 or 64, PE header already started, CPU instructions defined.
 ;

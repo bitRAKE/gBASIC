@@ -2,7 +2,7 @@
 #
 # 1. A CALM label that is also a CALM command is taken for the command, and fasm2 adds
 #    commands (word, byte, ...). 2. A CALM command added here must be prefixed "gb" and
-#    purged by basic.g: the namespace of commands is shared with every other include.
+#    purged by basic/basic.g: the namespace of commands is shared with every other include.
 import glob, os, re, sys
 
 here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -18,7 +18,7 @@ for f in glob.glob(os.path.join(sys.argv[1], "**", "*.inc"), recursive=True):
 assert {"word", "dword", "asm", "initsym"} <= cmds, "fasm2 includes not found in " + sys.argv[1]
 
 bad, own, purged = [], set(), set()
-for f in sorted(glob.glob(os.path.join(here, "*.g")) + glob.glob(os.path.join(here, "gfx", "*.g"))):
+for f in sorted(glob.glob(os.path.join(here, "basic", "*.g")) + glob.glob(os.path.join(here, "basic", "*", "*.g"))):
     inside = False
     for n, l in enumerate(open(f, encoding="utf-8").read().split("\n"), 1):
         t = l.split(";")[0]

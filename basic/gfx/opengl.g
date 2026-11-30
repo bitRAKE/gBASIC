@@ -1,6 +1,6 @@
 ; opengl.g -- graphics back-end: OpenGL 4.6 core, direct state access, SPIR-V shaders
 ;
-;	fasm2 -i "include 'basic-x64.g'" -i "include 'gfx/opengl.g'" -i "include 'basic.g'" prog.gbas
+;	fasm2 -i "include 'basic/x64.g'" -i "include 'basic/gfx/opengl.g'" -i "include 'basic/basic.g'" prog.gbas
 
 include '../core.g'
 

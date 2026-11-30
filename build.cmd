@@ -20,12 +20,13 @@ if "%T%"=="x64" set EXT=exe
 if "%T%"=="x86" set EXT=exe
 set OPT=
 :more
-set INC=%~dp0basic-%T%.g
-if not exist "%INC%" set INC=%~dp0gfx\%T%.g
+rem a target is a file of "basic", what belongs to an add-on one of a folder in there
+set INC=%~dp0basic\%T%.g
+if not exist "%INC%" for /d %%d in ("%~dp0basic\*") do if exist "%%d\%T%.g" set INC=%%d\%T%.g
 if not exist "%INC%" echo no target "%T%" & exit /b 1
 rem full paths: the current directory is searched before INCLUDE
 set OPT=%OPT% -i "include '%INC%'"
 shift /2
 set T=%~2
 if not "%T%"=="" goto more
-call "%TOOL%" %OPT% -i "include '%~dp0basic.g'" "%SRC%" "%OUT%.%EXT%"
+call "%TOOL%" %OPT% -i "include '%~dp0basic\basic.g'" "%SRC%" "%OUT%.%EXT%"

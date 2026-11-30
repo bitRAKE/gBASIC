@@ -1,4 +1,4 @@
-; basic-wasm.g -- projection: WebAssembly module, run with gbasic.js
+; basic/wasm.g -- projection: WebAssembly module, run with gbasic.js
 ;
 ; WebAssembly has no GOTO. Every procedure becomes one dispatch loop:
 ;

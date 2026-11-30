@@ -20,8 +20,8 @@ page = """<!doctype html><meta charset=utf-8><canvas id=c></canvas>
 })();
 </script>""" % repr(lines.splitlines())
 files = {"/": ("text/html", page.encode()),
-         "/gbasic.js": ("text/javascript", open(os.path.join(root, "gbasic.js"), "rb").read()),
-         "/gfx.js": ("text/javascript", open(os.path.join(root, "gfx", "gfx.js"), "rb").read()),
+         "/gbasic.js": ("text/javascript", open(os.path.join(root, "basic", "gbasic.js"), "rb").read()),
+         "/gfx.js": ("text/javascript", open(os.path.join(root, "basic", "gfx", "gfx.js"), "rb").read()),
          "/module": ("application/wasm", open(module, "rb").read())}
 result = queue.Queue()
 

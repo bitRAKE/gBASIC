@@ -74,8 +74,8 @@ def scene(seed):
 
 def assemble(backend, src, out):
     target = "wasm" if backend == "webgl" else "x64"
-    r = subprocess.run([fasm2 + "/fasmg.exe", "-e4", "-iInclude('fasm2.inc')", "-i", "include 'basic-%s.g'" % target,
-                        "-i", "include 'gfx/%s.g'" % backend, "-i", "include 'basic.g'", src, out],
+    r = subprocess.run([fasm2 + "/fasmg.exe", "-e4", "-iInclude('fasm2.inc')", "-i", "include 'basic/%s.g'" % target,
+                        "-i", "include 'basic/gfx/%s.g'" % backend, "-i", "include 'basic/basic.g'", src, out],
                        env=dict(os.environ, INCLUDE=fasm2 + "/include;" + root), capture_output=True, text=True)
     if r.returncode: sys.exit("%s does not assemble:\n%s" % (src, (r.stdout + r.stderr)[-900:]))
 

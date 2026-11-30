@@ -13,7 +13,7 @@ FASM2=${FASM2:-$(dirname "$(command -v fasm2.cmd || command -v fasm2)")}
 EDGE=${EDGE:-/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe}
 work=$(mktemp -d); trap 'rm -rf "${work:?}"' EXIT
 home=$(cd .. && pwd -W)
-cp ../gbasic.h "$work"
+cp ../basic/gbasic.h "$work"
 targets=${*:-x64 x86 c wasm}
 bad=0; good=0
 
@@ -26,7 +26,7 @@ else
 fi
 
 build() {	# target source output
-	timeout 100 "${front[@]}" -e4 -i "include 'basic-$1.g'" -i "include 'basic.g'" "$2" "$3" >"$work/log" 2>&1
+	timeout 100 "${front[@]}" -e4 -i "include 'basic/$1.g'" -i "include 'basic/basic.g'" "$2" "$3" >"$work/log" 2>&1
 }
 
 # the C projection is compiled and run by gcc under WSL

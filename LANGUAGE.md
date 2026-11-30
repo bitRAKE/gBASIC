@@ -158,7 +158,7 @@ and the exit code is 1.
 
 ## Add-ons
 
-Graphics for Vulkan, OpenGL, Direct3D 12 and WebGL: [gfx/GRAPHICS.md](gfx/GRAPHICS.md).
+Graphics for Vulkan, OpenGL, Direct3D 12 and WebGL: [basic/gfx/GRAPHICS.md](basic/gfx/GRAPHICS.md).
 
 ## Not there yet
 

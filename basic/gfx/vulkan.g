@@ -2,7 +2,7 @@
 ;	dynamic rendering, synchronization2, timeline semaphore, buffer addresses in push
 ;	constants (no descriptor sets), shader code given with the pipeline (maintenance5)
 ;
-;	fasm2 -i "include 'basic-x64.g'" -i "include 'gfx/vulkan.g'" -i "include 'basic.g'" prog.gbas
+;	fasm2 -i "include 'basic/x64.g'" -i "include 'basic/gfx/vulkan.g'" -i "include 'basic/basic.g'" prog.gbas
 
 include '../core.g'
 

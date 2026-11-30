@@ -4,7 +4,7 @@
 build prog.gbas x64 vulkan		or opengl, dx12
 build prog.gbas wasm webgl		run it with gbasic.html
 
-fasm2 -i "include 'basic-x64.g'" -i "include 'gfx/vulkan.g'" -i "include 'basic.g'" prog.gbas
+fasm2 -i "include 'basic/x64.g'" -i "include 'basic/gfx/vulkan.g'" -i "include 'basic/basic.g'" prog.gbas
 ```
 
 A back-end is included after its target. A program that does not draw is not affected by it.

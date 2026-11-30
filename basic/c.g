@@ -1,4 +1,4 @@
-; basic-c.g -- projection: C99 source text, to be compiled with gbasic.h
+; basic/c.g -- projection: C99 source text, to be compiled with gbasic.h
 ;
 ; The evaluation stack becomes five arrays per function, indexed by a depth that is
 ; known at assembly time; any optimizing compiler turns them back into registers.

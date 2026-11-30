@@ -1,7 +1,7 @@
 ; dx12.g -- graphics back-end: Direct3D 12
 ;	enhanced barriers, root descriptors only, shader model 6.6, flip model swapchain
 ;
-;	fasm2 -i "include 'basic-x64.g'" -i "include 'gfx/dx12.g'" -i "include 'basic.g'" prog.gbas
+;	fasm2 -i "include 'basic/x64.g'" -i "include 'basic/gfx/dx12.g'" -i "include 'basic/basic.g'" prog.gbas
 
 include '../core.g'
 

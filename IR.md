@@ -1,24 +1,24 @@
 # The IR and its projections
 
-`basic.g` parses the whole program first. It records a typed stack-machine IR, then replays it into every projection
+`basic/basic.g` parses the whole program first. It records a typed stack-machine IR, then replays it into every projection
 that registered itself. The first one owns the output file, the others write side files (`virtual at 0 as 'ext'`).
 
 ```
-fasm2 -i "include 'basic-x64.g'" -i "include 'basic-ir.g'" -i "include 'basic.g'" prog.gbas
+fasm2 -i "include 'basic/x64.g'" -i "include 'basic/ir.g'" -i "include 'basic/basic.g'" prog.gbas
 ```
 
 Plain fasmg works too. The PE targets then need an instruction set and `format` in front, from `packages/x86/include` or
-`core/examples/x86/include` of the fasmg repository: `fasmg -i "include 'format/format.inc'" -i "include 'basic-x64.g'" …`
+`core/examples/x86/include` of the fasmg repository: `fasmg -i "include 'format/format.inc'" -i "include 'basic/x64.g'" …`
 
 With fasm2, headers such as `win64a.inc`, `macro/if.inc` or `listing.inc` can be included before or after the target.
 `win32ax.inc` and `win64ax.inc` have to come after it, as they always have to come after `format`.
 
-| file | projection | |
+| file in `basic` | projection | |
 |---|---|---|
-| `basic-x64.g` `basic-x86.g` | PE console program | share `native.g`, `native-rt.g` |
-| `basic-wasm.g` | WebAssembly module | host: `gbasic.js`, `gbasic.html` |
-| `basic-c.g` | C99 source | runtime: `gbasic.h` |
-| `basic-ir.g` | listing | |
+| `x64.g` `x86.g` | PE console program | share `native.g`, `native-rt.g` |
+| `wasm.g` | WebAssembly module | host: `gbasic.js`, `gbasic.html` |
+| `c.g` | C99 source | runtime: `gbasic.h` |
+| `ir.g` | listing | |
 
 ## Operations
 
@@ -78,9 +78,9 @@ Complete before the first operation is replayed.
 
 ## Writing a projection
 
-1. `include 'core.g'`, open a namespace inside `BASIC`, give it `define ext '…'`.
+1. `include 'core.g'` (`'basic/core.g'` from outside), open a namespace inside `BASIC`, give it `define ext '…'`.
 2. Define `begin`, `finish` and the operations as CALM instructions. Instantiating `BASIC.operations` covers the plain
-   ones; special cases simply redefine some of them afterwards (see `basic-wasm.g`).
+   ones; special cases simply redefine some of them afterwards (see `wasm.g`).
 3. `define TARGETS yournamespace`.
 
 ## Writing an add-on

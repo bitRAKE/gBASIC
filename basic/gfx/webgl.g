@@ -1,6 +1,6 @@
 ; webgl.g -- graphics back-end of the WebAssembly projection; the host part is gfx.js
 ;
-;	fasm2 -i "include 'basic-wasm.g'" -i "include 'gfx/webgl.g'" -i "include 'basic.g'" prog.gbas
+;	fasm2 -i "include 'basic/wasm.g'" -i "include 'basic/gfx/webgl.g'" -i "include 'basic/basic.g'" prog.gbas
 
 include 'table.g'
 
@@ -8,7 +8,7 @@ namespace BASIC
 namespace wasm
 
 if ~ definite NIMPORTS
-	err 'gBASIC: include the target (basic-wasm.g) before its graphics back-end'
+	err 'gBASIC: include the target (basic/wasm.g) before its graphics back-end'
 	?NIMPORTS = 0
 end if
 
