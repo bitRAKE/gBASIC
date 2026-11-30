@@ -1,2 +1,5 @@
 # internal or private notes: never tracked
 _*
+
+# exclude generated products
+*.exe

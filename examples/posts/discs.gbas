@@ -1,0 +1,16 @@
+SCREEN 640, 400, "gBASIC"
+DO
+	t = t + 0.01
+	CLEAR 0.04, 0.05, 0.09
+	FOR i = 1 TO 240
+		COLOR	0.5 + 0.5 * COS(i / 38 + t),\
+			0.5 + 0.5 * COS(i / 38 + t - 2.1),\
+			0.5 + 0.5 * COS(i / 38 + t + 2.1),\
+			0.8
+		a = i * (2.4 + 0.004 * SIN(t))
+		DISC	320 + COS(a) * SQR(i) * 18,\
+			200 + SIN(a) * SQR(i) * 11,\
+			2 + i / 24
+	NEXT
+	FLIP
+LOOP UNTIL CLOSED OR KEY(27)
