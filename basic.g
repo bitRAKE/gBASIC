@@ -29,6 +29,8 @@ namespace BASIC
 
 define TEXT
 define TOK
+define HEAD
+define TAIL
 ?KIND = 0
 
 calminstruction next
@@ -69,6 +71,18 @@ calminstruction next
 	exit
     id:	match	TOK, TOK
 	compute KIND, K_ID
+	; "a.b" is one name for fasmg: here it is a name, a point and another name
+	match	HEAD?=.TAIL, TOK
+	jno	whole
+	match	, HEAD
+	jyes	point
+	arrange TOK, HEAD
+	arrange TEXT, =.TAIL TEXT
+	exit
+ point: arrange TOK, =.
+	arrange TEXT, TAIL TEXT
+	compute KIND, K_OP
+ whole:
 end calminstruction
 
 ; report an error and abandon the line
@@ -117,13 +131,21 @@ end calminstruction
 ; ---- IR recorder -------------------------------------------------------------
 ; Main program and procedures are recorded apart, so a SUB may appear anywhere.
 
+?sym = 0
+define SYM sym
 define QMAIN
 define QPROC
 define BUF
 ?SCOPE = 0				; 0 = module level, else procedure id
 
 calminstruction put
-	check	SCOPE
+	local	a, v
+	match	=p.=addr v, BUF
+	jno	plain
+	arrange a, SYM.v.=mem
+	compute v, 1
+	publish a, v
+ plain: check	SCOPE
 	jyes	proc
 	take	QMAIN, BUF
 	exit
@@ -142,13 +164,12 @@ end calminstruction
 ; ---- program database ----------------------------------------------------------
 ; Anchors are defined before use so that every reference is resolved here.
 
-iterate name, var,sym,lab,labn,kon,proc,fwd,con,res,stmt,fn
+iterate name, var,lab,labn,kon,proc,fwd,con,res,stmt,fn,typ,typn,fld,fldn,blob
 	?name = 0
 end iterate
 ; VAR.scope.name?  -> symbol id
 define VAR var
-; SYM.id.attribute
-define SYM sym
+; SYM.id.attribute, see above
 ; LABS.scope.name? -> label id
 define LABS lab
 ; LABN.id.attribute
@@ -167,24 +188,37 @@ define RES res
 define STMT stmt
 ; FN.word?         -> builtin function
 define FN fn
+; TYPN.NAME?       -> record type, TYP.id.attribute
+define TYPN typn
+define TYP typ
+; FLDN.type.NAME?  -> field, FLD.id.attribute; the fields of a type are consecutive
+define FLDN fldn
+define FLD fld
+; BLOB.id.path     -> file that becomes part of the program
+define BLOB blob
 
 ?NSYM = 0
 ?NLAB = 0
 ?NKON = 0
 ?NPROC = 0
 ?NDATA = 0
+?NTYP = 0
+?NFLD = 0
+?NBLOB = 0
 ; type of a name without suffix, and of a floating point value that nothing else decides
 define DEFTYPE f
 define DEFFLT f
 
-iterate word, THEN,TO,STEP,ELSE,ELSEIF,AND,OR,XOR,NOT,MOD,IS,AS,UNTIL,USING,SHARED
+iterate word, THEN,TO,STEP,ELSE,ELSEIF,AND,OR,XOR,NOT,MOD,IS,AS,UNTIL,USING,SHARED,BYREF
 	res.word? = 1
 end iterate
 
 define NAME
-; type letter of the symbol in VID
+; type letter of the symbol in VID: i f d s, b byte, r record, p address
 define VT
+?VREC = 0				; the record type, when VT is r
 ?VID = 0
+?INTYPE = 0				; inside TYPE: its id
 ?FOUND = 0				; result of findvar (the flag does not survive CALL)
 ?LID = 0 				; current label
 ?LINENO = 0
@@ -200,6 +234,12 @@ define WTYPE
 define TY_I i
 ?dat = 0
 ?rawb = 0
+; a place is code that leaves an address, with the code of the type found there
+; (typecode): 1 i, 2 f, 3 s, 4 d, 5 b, 16 + id of a record
+define AV
+define PLACE
+?PTYPE = 0
+define ICODE
 ; RAWB.block.line, RAWB.block.n
 define RAWB rawb
 ?NRAW = 0
@@ -253,6 +293,7 @@ end calminstruction
 ; type implied by the spelling of NAME -> VT
 calminstruction nametype
 	local	s, c
+	compute VREC, 0
 	arrange s, NAME
 	stringify s
 	compute c, (s shr (8*(lengthof s - 1))) and 0FFh
@@ -282,6 +323,17 @@ calminstruction newsym
 	publish a, v
 	arrange a, SYM.VID.=param	; 1.. = parameter position
 	publish a, v
+	arrange a, SYM.VID.=dims	; 0 = not an array
+	publish a, v
+	arrange a, SYM.VID.=open	; 1 = array parameter: an address and the limits l1, l2
+	publish a, v
+	arrange a, SYM.VID.=mem 	; 1 = somebody takes the address
+	publish a, v
+	arrange a, SYM.VID.=rec 	; record type
+	publish a, VREC
+	call	typecode
+	arrange a, SYM.VID.=code	; of the value; for a parameter that is an address, of what is there
+	publish a, AV
 	match	, NAME
 	jyes	done
 	arrange a, VAR.SCOPE.NAME?
@@ -289,9 +341,85 @@ calminstruction newsym
   done:
 end calminstruction
 
-calminstruction symtype 		; VID -> VT
+calminstruction symtype 		; VID -> VT, VREC
+	local	a
 	arrange VT, SYM.VID.=type
 	transform VT
+	arrange a, SYM.VID.=rec
+	compute VREC, a
+end calminstruction
+
+calminstruction typecode		; VT, VREC -> AV
+	compute AV, 1
+	match	=i, VT
+	jyes	done
+	compute AV, 2
+	match	=f, VT
+	jyes	done
+	compute AV, 4
+	match	=d, VT
+	jyes	done
+	compute AV, 5
+	match	=b, VT
+	jyes	done
+	compute AV, 16 + VREC
+	match	=r, VT
+	jyes	done
+	compute AV, 3
+  done:
+end calminstruction
+
+calminstruction codetype		; AV -> VT, VREC
+	compute VREC, 0
+	arrange VT, =i
+	check	AV = 1
+	jyes	done
+	arrange VT, =f
+	check	AV = 2
+	jyes	done
+	arrange VT, =s
+	check	AV = 3
+	jyes	done
+	arrange VT, =d
+	check	AV = 4
+	jyes	done
+	arrange VT, =b
+	check	AV = 5
+	jyes	done
+	arrange VT, =r
+	compute VREC, AV - 16
+  done:
+end calminstruction
+
+; the address of the variable VID -> PLACE, PTYPE
+calminstruction symplace
+	local	a
+	arrange a, SYM.VID.=code
+	compute PTYPE, a
+	arrange a, SYM.VID.=type
+	transform a
+	match	=p, a
+	jyes	ref
+	arrange PLACE, =p.=addr VID
+	exit
+   ref: arrange PLACE, =p.=load VID
+end calminstruction
+
+; may the elements of array VID be reached without an address? the flag is in FOUND
+calminstruction direct
+	local	a
+	compute FOUND, 0
+	arrange a, SYM.VID.=scope
+	check	a = 0
+	jno	done
+	arrange a, SYM.VID.=open
+	check	a = 0
+	jno	done
+	arrange a, SYM.VID.=code
+	check	a < 5
+	jno	done
+	compute FOUND, 1
+  done:
 end calminstruction
 
 ; NAME -> VID, VT if it exists; FOUND tells
@@ -362,11 +490,15 @@ end calminstruction
 define EC
 define ET
 define EV
+; the place an operand was read from, and its type: only as long as nothing was done to it
+define EP
+define ER
+define AP
 ?AC = 0
 ?BC = 0
+?AR = 0
 define AT
 define BT
-define AV
 define BV
 define CODE
 
@@ -374,30 +506,69 @@ calminstruction pushA
 	take	EC, AC
 	take	ET, AT
 	take	EV, AV
+	arrange AP,
+	compute AR, 0
+	take	EP, AP
+	take	ER, AR
+end calminstruction
+
+calminstruction setplace		; the top operand was read from PLACE
+	take	, EP
+	arrange AP, PLACE
+	take	EP, AP
+	take	, ER
+	compute AR, PTYPE
+	take	ER, AR
 end calminstruction
 
 calminstruction popA
 	take	, AC
 	take	, AT
 	take	, AV
+	take	, AP
+	take	, AR
 	take	AC, EC
+	jno	none
 	take	AT, ET
 	take	AV, EV
+	take	AP, EP
+	take	AR, ER
+	exit
+  none: compute AC, 1			; an error was reported: something to go on with
+	arrange AT, =i
+	compute AV, 0
+	arrange AP,
+	compute AR, 0
 end calminstruction
 
 calminstruction pushB
 	take	EC, BC
 	take	ET, BT
 	take	EV, BV
+	arrange AP,
+	compute AR, 0
+	take	EP, AP
+	take	ER, AR
 end calminstruction
 
 calminstruction popB
 	take	, BC
 	take	, BT
 	take	, BV
+	take	, AP
+	take	, AR
 	take	BC, EC
+	jno	none
 	take	BT, ET
 	take	BV, EV
+	take	AP, EP
+	take	AR, ER
+	exit
+  none: compute BC, 1
+	arrange BT, =i
+	compute BV, 0
+	arrange AP,
+	compute AR, 0
 end calminstruction
 
 ; AV (a float) -> AV rounded to a double or a single
@@ -465,9 +636,20 @@ calminstruction newkon
 	publish a:, AV
 end calminstruction
 
+calminstruction dummy			; operand that keeps a faulty line going
+	compute AC, 1
+	compute AV, 0
+	arrange AT, =i
+	call	pushA
+end calminstruction
+
 ; top operand becomes code
 calminstruction mat
 	call	popA
+	match	=r, AT
+	jyes	record
+	match	=a, AT
+	jyes	array
 	check	AC
 	jno	done
 	call	newkon
@@ -475,12 +657,21 @@ calminstruction mat
 	compute NKON, NKON+1
 	compute AC, 0
   done: call	pushA
+	exit
+record: call	dummy
+	gboops	'gBASIC: a record has no value of its own, name a field'
+ array: call	dummy
+	gboops	'gBASIC: array used without subscript'
 end calminstruction
 
 define WANT
 calminstruction conv			; top operand -> type WANT
 	local	t, r
 	call	popA
+	match	=r, AT
+	jyes	whole
+	match	=a, AT
+	jyes	whole
 	match	=s, AT
 	jyes	isstr
 	match	=s, WANT
@@ -541,8 +732,20 @@ calminstruction conv			; top operand -> type WANT
 	jump	done
  isstr: match	=s, WANT
 	jyes	done
-   bad: call	pushA
-	gboops	'gBASIC: type mismatch (string and number)'
+   bad: err	'gBASIC: type mismatch (string and number)'
+	compute AC, 1
+	arrange AT, WANT
+	compute AV, 0
+	match	=i, WANT
+	jyes	done
+	compute AV, 0.0
+	match	=s, WANT
+	jno	done
+	compute AV, ''
+	jump	done
+ whole: call	pushA			; has no value, says MAT
+	call	mat
+	exit
   done: call	pushA
 end calminstruction
 
@@ -555,8 +758,20 @@ calminstruction conv2
 end calminstruction
 
 define OPR
+calminstruction plainval			; the top operand has to be a plain value
+	local	t
+	arrange t, ET
+	match	=r, t
+	jyes	no
+	match	=a, t
+	jno	done
+    no: call	mat
+  done:
+end calminstruction
+
 calminstruction unary
 	local	s
+	call	plainval
 	match	=not, OPR
 	jyes	not_
 	call	popA
@@ -618,6 +833,10 @@ end calminstruction
 define RTYPE
 calminstruction binary
 	local	t, x
+	call	plainval
+	call	popB
+	call	plainval
+	call	pushB
 	match	=div, OPR
 	jyes	float
 	match	=pow, OPR
@@ -885,21 +1104,24 @@ listed: check	n = NARGS
   done:
 end calminstruction
 
-; array element address: NARGS operands, VID -> CODE
+; array element: NARGS subscripts on the stack, VID -> ICODE, PLACE, PTYPE
 calminstruction element
-	local	d1, d2, t, n
+	local	d1, d2, t, n, l1, l2
 	arrange t, SYM.VID.=dims
 	compute n, t
 	check	n = NARGS
 	jno	count
+	arrange t, SYM.VID.=open
+	check	t
+	jyes	open
 	arrange t, SYM.VID.=d1
 	compute d1, t
 	check	n = 2
 	jyes	two
 	arrange SIG, =i
 	call	gather
-	arrange CODE, CODE | =x.=bound d1
-	exit
+	arrange ICODE, CODE | =x.=bound d1
+	jump	found
    two: arrange t, SYM.VID.=d2
 	compute d2, t
 	arrange WANT, =i
@@ -912,16 +1134,101 @@ calminstruction element
 	arrange t, KON.NKON
 	compute n, d2+1
 	publish t:, n
-	arrange CODE, AV | =x.=bound d1 | =i.=const NKON | =i.=mul | BV | =x.=bound d2 | =i.=add
+	arrange ICODE, AV | =x.=bound d1 | =i.=const NKON | =i.=mul | BV | =x.=bound d2 | =i.=add
 	compute NKON, NKON+1
+	jump	found
+  open: arrange t, SYM.VID.=l1
+	compute l1, t
+	check	n = 2
+	jyes	open2
+	arrange SIG, =i
+	call	gather
+	arrange ICODE, CODE | =i.=load l1 | =x.=check
+	jump	found
+ open2: arrange t, SYM.VID.=l2
+	compute l2, t
+	arrange WANT, =i
+	call	conv
+	call	mat
+	call	popB
+	call	conv
+	call	mat
+	call	popA
+	arrange t, KON.NKON
+	compute n, 1
+	publish t:, n
+	arrange ICODE, AV | =i.=load l1 | =x.=check | =i.=load l2 | =i.=const NKON | =i.=add | =i.=mul | BV | =i.=load l2 | =x.=check | =i.=add
+	compute NKON, NKON+1
+ found: call	symplace
+	arrange PLACE, PLACE | ICODE | =p.=index PTYPE
 	exit
  count: gboops	'gBASIC: wrong number of subscripts'
 end calminstruction
 
+calminstruction placeval		; PLACE, PTYPE -> operand AT, AV
+	compute AC, 0
+	arrange AT, =r
+	arrange AV, PLACE
+	check	PTYPE >= 16
+	jyes	done
+	compute AV, PTYPE
+	call	codetype
+	arrange AT, VT
+	arrange AV, PLACE | VT.=get
+	match	=b, AT
+	jno	done
+	arrange AT, =i
+  done:
+end calminstruction
+
+; TOK is a point: PLACE, PTYPE of a record -> the same of a field, and the next ones
+calminstruction fields
+	local	a
+  each: match	., TOK
+	jno	done
+	check	PTYPE >= 16
+	jno	norec
+	call	next
+	check	KIND = K_ID
+	jno	noname
+	compute AV, PTYPE - 16
+	arrange a, FLDN.AV.TOK?
+	check	definite a
+	jno	nofield
+	compute AV, a
+	arrange PLACE, PLACE | =p.=field AV
+	arrange a, FLD.AV.=code
+	compute PTYPE, a
+	call	next
+	jump	each
+ norec: gboops	'gBASIC: only a record has fields'
+noname: gboops	'gBASIC: name of a field expected after "."'
+nofield:
+	arrange a, TOK
+	stringify a
+	gboops	'gBASIC: the record has no field "' bappend a bappend '"'
+  done:
+end calminstruction
+
+calminstruction fielded 		; fields of the top operand
+	match	=., TOK
+	jno	done
+	arrange PLACE, EP
+	compute PTYPE, ER
+	call	fields
+	call	popA
+	call	placeval
+	call	pushA
+	call	setplace
+  done:
+end calminstruction
+
 ; user procedure call, NARGS operands, NAME -> CODE, VT (empty for a SUB)
-; FWD attributes are constants, so a procedure may be used before it is defined
+; FWD attributes are constants, so a procedure may be used before it is defined.
+; The signature has 32 bits per parameter: code of the type, flags in the topmost byte
+; (1 by reference, 2 and 4 array of one or two dimensions).
 calminstruction usercall
-	local	a, id, n, s, i, t
+	local	a, id, n, s, i, t, c, g, r, code, l
 	arrange a, FWD.NAME?.=id
 	check	defined a
 	jno	none
@@ -932,27 +1239,88 @@ calminstruction usercall
 	compute s, a
 	arrange a, FWD.NAME?.=ret
 	compute t, a
-	arrange SIG,
-	compute i, 0
-   sig: check	i < n
+	check	n = NARGS
+	jno	count
+	arrange code,
+	compute i, n
+   arg: check	i > 0
 	jno	go
-	compute a, (s shr (4*i)) and 15
-	compute i, i+1
-	check	a = 1
-	jyes	p_i
-	check	a = 2
-	jyes	p_f
-	check	a = 4
-	jyes	p_d
-	arrange SIG, SIG =s
-	jump	sig
-   p_i: arrange SIG, SIG =i
-	jump	sig
-   p_f: arrange SIG, SIG =f
-	jump	sig
-   p_d: arrange SIG, SIG =d
-	jump	sig
-    go: call	gather
+	compute i, i-1
+	compute c, (s shr (32*i)) and 0FFFFFFh
+	compute g, (s shr (32*i+24)) and 0FFh
+	check	g = 0
+	jno	ref
+ value: compute AV, c
+	call	codetype
+	arrange WANT, VT
+	call	conv
+	call	mat
+	call	popA
+	arrange r, AV
+	jump	have
+   ref: check	g > 1
+	jyes	array
+	call	popA
+	match	, AP
+	jyes	temp
+	match	=a, AT
+	jyes	noarr
+	check	AR = c
+	jno	other
+	arrange r, AP
+	jump	have
+  temp: ; not a variable: the procedure gets a temporary one
+	check	c < 5
+	jno	other
+	call	pushA
+	compute AV, c
+	call	codetype
+	arrange WANT, VT
+	call	conv
+	call	mat
+	call	popA
+	arrange r, AV
+	arrange VT, WANT
+	compute VREC, 0
+	call	hidden
+	arrange r, r | VT.=store VID | =p.=addr VID
+	jump	have
+ array: call	popA
+	match	=a, AT
+	jno	notarr
+	compute VID, AV
+	arrange a, SYM.VID.=dims
+	check	a = g shr 1
+	jno	other
+	arrange a, SYM.VID.=code
+	check	a = c
+	jno	other
+	call	symplace
+	arrange r, PLACE
+	compute l, 0
+ limit: compute l, l+1
+	arrange a, SYM.VID.=open
+	check	a
+	jyes	open
+	arrange a, SYM.VID.=d#l
+	compute AV, a
+	arrange a, KON.NKON
+	publish a:, AV
+	arrange r, r | =i.=const NKON
+	compute NKON, NKON+1
+	jump	lnext
+  open: arrange a, SYM.VID.=l#l
+	compute AV, a
+	arrange r, r | =i.=load AV
+ lnext: check	l < g shr 1
+	jyes	limit
+  have: match	, code
+	jyes	first
+	arrange code, r | code
+	jump	arg
+ first: arrange code, r
+	jump	arg
+    go: arrange CODE, code
 	match	, CODE
 	jyes	bare
 	arrange CODE, CODE | =x.=call id
@@ -961,27 +1329,37 @@ calminstruction usercall
    ret: arrange VT,
 	check	t = 0
 	jyes	done
-	arrange VT, =i
-	check	t = 1
-	jyes	done
-	arrange VT, =f
-	check	t = 2
-	jyes	done
-	arrange VT, =d
-	check	t = 4
-	jyes	done
-	arrange VT, =s
+	compute AV, t
+	call	codetype
   done: exit
-  none: arrange s, NAME
+ count: gboops	'gBASIC: wrong number of arguments'
+ noarr: gboops	'gBASIC: a variable is expected here, not an array'
+notarr: gboops	'gBASIC: an array is expected here'
+ other: gboops	'gBASIC: the argument has another type than the parameter'
+  none: ; perhaps just not seen yet, in the first pass: the line has to go on, or blocks
+	; would stay open and the definition could never be reached
+	arrange s, NAME
 	stringify s
-	arrange CODE,
-	arrange VT,
-	gboops	'gBASIC: "' bappend s bappend '" is neither an array, a function nor a SUB'
+	err	'gBASIC: "' bappend s bappend '" is neither an array, a function nor a SUB'
+  lose: check	NARGS
+	jno	lost
+	call	popA
+	compute NARGS, NARGS-1
+	jump	lose
+  lost: arrange CODE, =x.=nop
+	call	nametype
+end calminstruction
+
+calminstruction arrayref		; operand for the whole array VID
+	compute AC, 0
+	arrange AT, =a
+	compute AV, VID
+	call	pushA
 end calminstruction
 
 ; a closing bracket was read: finish the construct of the marker in OPS
 calminstruction finish_call
-	local	k, r, o, t
+	local	k, r, o, t, a
 	arrange t, MARK
 	match	=call =fn r, t
 	jyes	builtin
@@ -1004,15 +1382,29 @@ calminstruction finish_call
 	gboops	'gBASIC: a SUB has no value'
 
  array: compute VID, VID
-	call	element
+	check	NARGS
+	jyes	index
+	call	arrayref
+	exit
+ index: call	element
+	call	placeval
+	call	direct
+	check	FOUND
+	jno	byplace
 	call	symtype
-	compute AC, 0
 	arrange AT, VT
-	arrange AV, CODE | VT.=aload VID
+	arrange AV, ICODE | VT.=aload VID
+byplace:
 	call	pushA
+	call	setplace
+	call	fielded
 	exit
 
 builtin:
+	match	=UBOUND?, r
+	jyes	ubound
+	match	=LBOUND?, r
+	jyes	lbound
 	arrange t, FN.r?
 	transform t
 	match	SIG : k : o, t
@@ -1091,6 +1483,59 @@ signed: match	=v.r, o
   push: compute AC, 0
 	arrange AT, k
 	call	pushA
+	exit
+
+	; UBOUND(array [, dimension])
+ubound: compute o, 1
+	check	NARGS = 2
+	jno	oneof
+	call	popA
+	check	AC
+	jno	baddim
+	check	AV = 1 | AV = 2
+	jno	baddim
+	compute o, AV
+	jump	which
+ oneof: check	NARGS = 1
+	jno	baddim
+ which: call	popA
+	match	=a, AT
+	jno	noarray
+	compute VID, AV
+	arrange a, SYM.VID.=dims
+	check	a >= o
+	jno	baddim
+	arrange a, SYM.VID.=open
+	check	a
+	jyes	limit
+	arrange a, SYM.VID.=d#o
+	compute AV, a
+	compute AC, 1
+	arrange AT, =i
+	call	pushA
+	exit
+ limit: arrange a, SYM.VID.=l#o
+	compute o, a
+	compute AC, 0
+	arrange AT, =i
+	arrange AV, =i.=load o
+	call	pushA
+	exit
+lbound: compute o, NARGS
+	call	popA
+	check	o = 2
+	jno	zero
+	call	popA
+  zero: compute AC, 1
+	compute AV, 0
+	arrange AT, =i
+	call	pushA
+	exit
+noarray:
+	call	dummy
+	gboops	'gBASIC: name of an array expected'
+baddim: call	dummy
+	gboops	'gBASIC: the array does not have this dimension'
 end calminstruction
 
 ; does TOK, a floating point number, have more than seven significant digits? -> AC
@@ -1142,6 +1587,8 @@ operand:
 	jyes	open
 	match	), TOK
 	jyes	empty
+	match	=,, TOK
+	jyes	pair
 	check	KIND = K_EOL
 	jyes	missing
 	arrange t, TOK
@@ -1149,6 +1596,15 @@ operand:
 	gboops	'gBASIC: operand expected, found "' bappend t bappend '"'
 missing:
 	gboops	'gBASIC: operand expected'
+  pair: arrange t, OPS			; a(,) names an array of two dimensions
+	match	=call =arr a, t
+	jno	missing
+	check	ARGC = 0
+	jno	missing
+	call	next
+	match	), TOK
+	jyes	empty
+	jump	missing
   plus: call	next
 	jump	operand
    neg: arrange t, =neg
@@ -1244,16 +1700,27 @@ ident:	match	=NOT?, TOK
 	check	defined a
 	jyes	call0
 	call	getvar
-scalar: arrange a, SYM.VID.=array
+scalar: arrange a, SYM.VID.=dims
 	check	a
-	jyes	noindex
+	jyes	array
+	call	symplace
+	call	symtype
 	compute AC, 0
 	arrange AT, VT
 	arrange AV, VT.=load VID
-	call	pushA
+	match	=b, AT
+	jyes	stored
+	match	=p, AT
+	jyes	stored
+	match	=r, AT
+	jno	plain
+stored: call	placeval
+ plain: call	pushA
+	call	setplace
+	call	fielded
 	jump	operator
-noindex:
-	gboops	'gBASIC: array used without subscript'
+ array: call	arrayref
+	jump	operator
  call0: arrange MARK, =call =user NAME
 	compute NARGS, 0
 	call	finish_call
@@ -1287,7 +1754,7 @@ applied:
 	call	findvar
 	check	FOUND
 	jno	user
-	arrange a, SYM.VID.=array
+	arrange a, SYM.VID.=dims
 	check	a
 	jno	user
 	arrange MARK, =call =arr VID
@@ -1415,6 +1882,14 @@ unparen:
 	call	popmark
 	compute depth, depth-1
 	call	next
+	; in brackets a variable is a value, and goes by value
+	arrange t, ET
+	match	=r, t
+	jyes	operator
+	match	=a, t
+	jyes	operator
+	call	popA
+	call	pushA
 	jump	operator
 
  comma: check	depth
@@ -1451,6 +1926,10 @@ calminstruction reset
 	jyes	l5
    l6:	take	, ARGC
 	jyes	l6
+   l7:	take	, EP
+	jyes	l7
+   l8:	take	, ER
+	jyes	l8
 end calminstruction
 
 ; record the IR operations in CODE
@@ -1520,6 +1999,8 @@ define fn.TIMER? none : d : x.timer
 define fn.CINT?  i : i : x.nop
 define fn.CSNG?  f : f : x.nop
 define fn.CDBL?  d : d : x.nop
+define fn.UBOUND? n : i : x.nop
+define fn.LBOUND? n : i : x.nop
 define fn.LEN?	 s : i : s.len
 define fn.ASC?	 s : i : s.asc
 define fn.VAL?	 s : d : s.val
@@ -1532,11 +2013,16 @@ define fn.UCASE$? s : s : s.ucase
 define fn.LCASE$? s : s : s.lcase
 
 ; ---- assignment targets ----------------------------------------------------------
-; current token is the name -> LVID, LVT, LVCODE (subscript code, or empty)
+; current token is the name -> LVT (type of the value) and
+;	LVKIND 0: variable LVID   1: element of LVID, subscript code in LVCODE
+;	       2: anything else, its address in LVCODE, type LVPT
 
 ?LVID = 0
 define LVT
 define LVCODE
+?LVKIND = 0
+?LVPT = 0
+define LVPLACE
 
 calminstruction lvalue
 	local	a, n
@@ -1551,19 +2037,31 @@ calminstruction lvalue
 	match	(, TOK
 	jyes	array
 	call	getvar
-	compute LVID, VID
-	arrange LVT, VT
-	arrange a, SYM.VID.=array
+	arrange a, SYM.VID.=dims
 	check	a
 	jyes	bare
+	call	symplace
+	compute LVID, VID
+	compute LVKIND, 0
+	arrange LVT, VT
+	match	=b, LVT
+	jyes	stored
+	match	=p, LVT
+	jyes	stored
+	match	=r, LVT
+	jyes	stored
+	match	=., TOK
+	jyes	stored
+	compute LVPT, PTYPE
+	arrange LVPLACE, PLACE
 	exit
  array: call	findvar
+	check	FOUND
 	jno	undim
-	arrange a, SYM.VID.=array
+	arrange a, SYM.VID.=dims
 	check	a
 	jno	undim
 	compute LVID, VID
-	arrange LVT, VT
 	call	next
 	compute n, 0
  index: call	expr
@@ -1576,29 +2074,58 @@ calminstruction lvalue
 	compute NARGS, n
 	compute VID, LVID
 	call	element
-	arrange LVCODE, CODE
-	arrange a, SYM.LVID.=type
-	transform a
-	arrange LVT, a
+	call	direct
+	check	FOUND
+	jno	stored
+	compute LVKIND, 1
+	compute LVPT, PTYPE
+	arrange LVPLACE, PLACE
+	arrange LVCODE, ICODE
+	call	symtype
+	arrange LVT, VT
 	exit
+stored: call	fields
+	compute LVKIND, 2
+	arrange LVCODE, PLACE
+	arrange LVPLACE, PLACE
+	compute LVPT, PTYPE
+	compute AV, PTYPE
+	call	codetype
+	arrange LVT, VT
+	match	=b, LVT
+	jno	done
+	arrange LVT, =i
+  done: exit
   none: gboops	'gBASIC: variable expected'
  const: gboops	'gBASIC: a CONST cannot be changed'
  undim: gboops	'gBASIC: array was not dimensioned (DIM)'
   bare: gboops	'gBASIC: array used without subscript'
 end calminstruction
 
-; record the subscript, then (the caller records a value), then the store
+; record the subscript or address, then (the caller records a value), then the store
 calminstruction lvindex
 	arrange CODE, LVCODE
 	call	putcode
 end calminstruction
 
 calminstruction lvstore
-	match	, LVCODE
-	jyes	scalar
-	gbir	LVT.=astore LVID
+	match	=r, LVT
+	jyes	record
+	check	LVKIND = 1
+	jyes	elem
+	check	LVKIND = 2
+	jyes	addr
+	gbir	LVT.=store LVID
 	exit
-scalar: gbir	LVT.=store LVID
+  elem: gbir	LVT.=astore LVID
+	exit
+  addr: check	LVPT = 5
+	jyes	narrow
+	gbir	LVT.=put
+	exit
+  narrow: gbir	=b.=put
+	exit
+record: gboops	'gBASIC: a record has no value of its own, name a field'
 end calminstruction
 
 ; ---- statements --------------------------------------------------------------------
@@ -1632,15 +2159,92 @@ calminstruction place			; label LID here
 	gbir	=x.=label LID
 end calminstruction
 
+; locals are shared by the levels of a recursion: what has to survive goes to RSTK
+define RSTK
+; copy the record of type PTYPE at the address in symbol CFROM to the one in CTO
+?CFROM = 0
+?CTO = 0
+define PATH
+calminstruction copyrec:
+	local	a, n, i, c, p, t
+	arrange p, PATH
+	compute t, PTYPE
+	compute a, t - 16
+	arrange i, TYP.a.=first
+	compute i, i
+	arrange n, TYP.a.=count
+	compute n, i + n
+  each: check	i < n
+	jno	done
+	arrange a, FLD.i.=code
+	compute c, a
+	arrange PATH, p | =p.=field i
+	check	c >= 16
+	jyes	nested
+	compute AV, c
+	call	codetype
+	arrange CODE, =p.=load CTO PATH | =p.=load CFROM PATH | VT.=get | VT.=put
+	call	putcode
+	jump	step
+nested: compute PTYPE, c
+	take	RSTK, i
+	take	RSTK, n
+	take	RSTK, t
+	take	RSTK, p
+	call	copyrec
+	take	, p
+	take	p, RSTK
+	take	, t
+	take	t, RSTK
+	take	, n
+	take	n, RSTK
+	take	, i
+	take	i, RSTK
+  step: compute i, i+1
+	jump	each
+  done: arrange PATH, p
+	compute PTYPE, t
+end calminstruction
+
+calminstruction address_of		; an address on top of the IR stack -> hidden symbol VID
+	arrange VT, =p
+	compute VREC, 0
+	call	hidden
+	gbir	=p.=store VID
+end calminstruction
+
 calminstruction assign
+	local	t
 	call	lvalue
 	call	need_eq
+	match	=r, LVT
+	jyes	record
 	call	lvindex
 	call	expr
 	arrange WANT, LVT
 	call	conv
 	call	flush
 	call	lvstore
+	exit
+record: compute t, LVPT
+	call	lvindex
+	call	address_of
+	compute CTO, VID
+	call	expr
+	call	popA
+	match	=r, AT
+	jno	no
+	check	AR = t
+	jno	no
+	arrange CODE, AV
+	call	putcode
+	call	address_of
+	compute CFROM, VID
+	arrange PATH,
+	compute PTYPE, t
+	call	copyrec
+	exit
+    no: gboops	'gBASIC: a record of the same type expected'
 end calminstruction
 
 calminstruction stmt.LET?
@@ -1704,32 +2308,52 @@ single: gbir	=d.=input
 end calminstruction
 
 calminstruction stmt.SWAP?
-	local	a, t
+	local	a, t, k, p, c, u
 	call	lvalue
-	match	, LVCODE
-	jno	no
 	compute a, LVID
+	compute k, LVKIND
+	compute c, LVPT
+	arrange p, LVPLACE
 	arrange t, LVT
 	match	=,, TOK
 	jno	no
 	call	next
 	call	lvalue
-	match	, LVCODE
+	check	c = LVPT & c < 16
 	jno	no
-	arrange VT, t LVT
-	match	=i =i, VT
-	jyes	ok
-	match	=f =f, VT
-	jyes	ok
-	match	=d =d, VT
-	jyes	ok
-	match	=s =s, VT
-	jyes	ok
-    no: gboops	'gBASIC: SWAP needs two simple variables of the same type'
-    ok: gbir	t.=load a
+	check	k = 0 & LVKIND = 0
+	jno	places
+	gbir	t.=load a
 	gbir	t.=load LVID
 	gbir	t.=store a
 	gbir	t.=store LVID
+	exit
+places: arrange CODE, p
+	call	putcode
+	call	address_of
+	compute a, VID
+	arrange CODE, LVPLACE
+	call	putcode
+	call	address_of
+	compute k, VID
+	arrange u, t
+	check	c = 5
+	jno	value
+	arrange u, =b
+ value: gbir	=p.=load a
+	gbir	u.=get
+	arrange VT, t
+	call	hidden
+	gbir	t.=store VID
+	gbir	=p.=load a
+	gbir	=p.=load k
+	gbir	u.=get
+	gbir	u.=put
+	gbir	=p.=load k
+	gbir	t.=load VID
+	gbir	u.=put
+	exit
+    no: gboops	'gBASIC: SWAP needs two variables of the same type'
 end calminstruction
 
 calminstruction stmt.CONST?
@@ -1765,11 +2389,13 @@ notconst:
   done:
 end calminstruction
 
-; AS INTEGER | SINGLE | DOUBLE | STRING -> VT
+; AS INTEGER | SINGLE | DOUBLE | BYTE | STRING | record -> VT, VREC
 calminstruction astype
+	local	a
 	match	=AS?, TOK
 	jno	done
 	call	next
+	compute VREC, 0
 	arrange VT, =i
 	match	=INTEGER?, TOK
 	jyes	ok
@@ -1779,11 +2405,100 @@ calminstruction astype
 	arrange VT, =d
 	match	=DOUBLE?, TOK
 	jyes	ok
+	arrange VT, =b
+	match	=BYTE?, TOK
+	jyes	ok
 	arrange VT, =s
 	match	=STRING?, TOK
 	jyes	ok
-	gboops	'gBASIC: INTEGER, SINGLE, DOUBLE or STRING expected after AS'
+	check	KIND = K_ID
+	jno	no
+	arrange a, TYPN.TOK?
+	check	definite a
+	jno	no
+	arrange VT, =r
+	compute VREC, a
+	jump	ok
+    no: gboops	'gBASIC: INTEGER, SINGLE, DOUBLE, BYTE, STRING or a TYPE expected after AS'
     ok: call	next
+  done:
+end calminstruction
+
+; --- TYPE name / field AS type, ... / END TYPE
+
+calminstruction stmt.TYPE?
+	local	a, v
+	check	SCOPE
+	jyes	inproc
+	check	KIND = K_ID
+	jno	no
+	arrange NAME, TOK
+	call	checkname
+	arrange a, TYPN.NAME?
+	check	definite a
+	jyes	dup
+	compute NTYP, NTYP+1
+	publish a, NTYP
+	compute INTYPE, NTYP
+	arrange a, TYP.NTYP.=name
+	publish a, NAME
+	arrange a, TYP.NTYP.=first
+	publish a, NFLD
+	compute v, 0
+	arrange a, TYP.NTYP.=count
+	publish a, v
+	call	next
+	exit
+    no: gboops	'gBASIC: name expected after TYPE'
+   dup: gboops	'gBASIC: this TYPE is already defined'
+inproc: gboops	'gBASIC: TYPE belongs at module level'
+end calminstruction
+
+calminstruction typefields		; a line inside TYPE
+	local	a, n
+	match	=END?, TOK
+	jno	each
+	match	=TYPE? n?, TEXT
+	jno	each
+	call	next
+	call	next
+	arrange a, TYP.INTYPE.=count
+	compute n, a
+	compute INTYPE, 0
+	check	n
+	jyes	done
+	gboops	'gBASIC: a TYPE needs at least one field'
+  each: check	KIND = K_ID
+	jno	no
+	arrange NAME, TOK
+	arrange a, FLDN.INTYPE.NAME?
+	check	definite a
+	jyes	dup
+	call	nametype
+	call	next
+	call	astype
+	check	VREC = INTYPE
+	jyes	self
+	arrange a, FLDN.INTYPE.NAME?
+	publish a, NFLD
+	arrange a, FLD.NFLD.=name
+	publish a, NAME
+	arrange a, FLD.NFLD.=owner
+	publish a, INTYPE
+	call	typecode
+	arrange a, FLD.NFLD.=code
+	publish a, AV
+	compute NFLD, NFLD+1
+	arrange a, TYP.INTYPE.=count
+	compute n, a + 1
+	publish a, n
+	match	=,, TOK
+	jno	done
+	call	next
+	jump	each
+    no: gboops	'gBASIC: name of a field or END TYPE expected'
+   dup: gboops	'gBASIC: the field is already defined'
+  self: gboops	'gBASIC: a record cannot contain itself'
   done:
 end calminstruction
 
@@ -1820,8 +2535,6 @@ calminstruction stmt.DIM?
 	compute n, 0
 	match	(, TOK
 	jno	typed
-	check	SCOPE
-	jyes	inproc
 	take	NMSTK, NAME
 	take	TYSTK, VT
 	call	next
@@ -1840,7 +2553,8 @@ calminstruction stmt.DIM?
 	take	, VT
 	take	VT, TYSTK
 	call	need_rparen
- typed: call	astype
+ typed: compute VREC, 0
+	call	astype
 	call	newsym
 	check	n
 	jno	plain
@@ -1856,7 +2570,9 @@ calminstruction stmt.DIM?
 	publish a, d1
 	arrange a, SYM.VID.=d2
 	publish a, d2
-	jump	share
+	check	SCOPE
+	jno	share
+	jump	comma
  plain: check	shared
 	jno	comma
  share: arrange a, VAR.=shared.NAME?
@@ -1867,7 +2583,6 @@ calminstruction stmt.DIM?
 	jump	each
     no: gboops	'gBASIC: name expected after DIM'
    dup: gboops	'gBASIC: variable is already in use'
-inproc: gboops	'gBASIC: arrays are dimensioned at module level'
   done:
 end calminstruction
 
@@ -2110,6 +2825,7 @@ end calminstruction
 
 calminstruction hidden			; unnamed symbol of type VT -> VID
 	arrange NAME,
+	compute VREC, 0
 	call	newsym
 end calminstruction
 
@@ -2118,7 +2834,7 @@ calminstruction stmt.FOR?
 	check	KIND = K_ID
 	jno	no
 	call	lvalue
-	match	, LVCODE
+	check	LVKIND = 0
 	jno	no
 	match	=s, LVT
 	jyes	no
@@ -2635,28 +3351,14 @@ end calminstruction
 ; parameters are the first symbols of the scope, the result comes after them
 
 
-calminstruction typecode		; VT -> AV
-	compute AV, 1
-	match	=i, VT
-	jyes	done
-	compute AV, 2
-	match	=f, VT
-	jyes	done
-	compute AV, 4
-	match	=d, VT
-	jyes	done
-	compute AV, 3
-  done:
-end calminstruction
-
 calminstruction procedure
-	local	pname, a, n, sig, v, id, rt
+	local	pname, a, n, sig, v, id, rt, k, flags, t, w
 	check	SCOPE
 	jyes	nested
 	call	top
 	match	=none, FRAME
 	jno	inblock
-	check	KIND = K_ID
+  open: check	KIND = K_ID
 	jno	no
 	arrange NAME, TOK
 	arrange pname, TOK
@@ -2670,27 +3372,81 @@ calminstruction procedure
 	publish a, pname
 	gbir	=x.=proc id
 	call	next
-	compute n, 0
+	compute n, 0			; arguments
+	compute k, 0			; the symbols that carry them: an array needs several
 	compute sig, 0
 	match	(, TOK
 	jno	params_done
 	call	next
 	match	), TOK
 	jyes	close
- param: check	KIND = K_ID
+ param: compute flags, 0
+	match	=BYREF?, TOK
+	jno	pname_
+	compute flags, 1
+	call	next
+pname_: check	KIND = K_ID
 	jno	no
 	arrange NAME, TOK
 	call	checkname
 	call	nametype
 	call	next
-	call	astype
-	call	newsym
-	call	typecode
-	compute sig, sig + AV shl (4*n)
-	compute n, n+1
-	arrange a, SYM.VID.=param
-	publish a, n
+	match	(, TOK
+	jno	ptype
+	compute flags, 2
+	call	next
 	match	=,, TOK
+	jno	pclose
+	compute flags, 4
+	call	next
+pclose: call	need_rparen
+ ptype: call	astype
+	check	flags
+	jyes	byref
+	match	=r, VT
+	jyes	record
+	match	=b, VT
+	jno	byval
+	arrange VT, =i
+ byval: call	typecode
+	compute t, AV
+	call	newsym
+	jump	counted
+record: compute flags, 1
+ byref: call	typecode
+	compute t, AV
+	compute w, VREC
+	arrange VT, =p
+	call	newsym
+	arrange a, SYM.VID.=code
+	publish a, t
+counted:
+	compute sig, sig + (t + flags shl 24) shl (32*n)
+	compute n, n+1
+	compute k, k+1
+	arrange a, SYM.VID.=param
+	publish a, k
+	check	flags > 1
+	jno	psep
+	compute w, flags shr 1
+	arrange a, SYM.VID.=dims
+	publish a, w
+	compute v, 1
+	arrange a, SYM.VID.=open
+	publish a, v
+	compute t, VID
+	compute v, 0
+ limit: compute v, v+1
+	arrange VT, =i
+	call	hidden
+	compute k, k+1
+	arrange a, SYM.VID.=param
+	publish a, k
+	arrange a, SYM.t.=l#v
+	publish a, VID
+	check	v < w
+	jyes	limit
+  psep: match	=,, TOK
 	jno	close
 	call	next
 	jump	param
@@ -2701,7 +3457,12 @@ params_done:
 	check	PKIND = 2
 	jno	sub
 	arrange VT, rt
+	compute VREC, 0
 	call	astype
+	match	=r, VT
+	jyes	noret
+	match	=b, VT
+	jyes	noret
 	arrange NAME, pname
 	call	newsym
 	call	typecode
@@ -2728,9 +3489,13 @@ params_done:
 	publish a:, rt
 	exit
    dup: gboops	'gBASIC: procedure is already defined'
+noret:	gboops	'gBASIC: a FUNCTION returns INTEGER, SINGLE, DOUBLE or STRING'
 nested: gboops	'gBASIC: procedures cannot be nested'
 inblock:
-	gboops	'gBASIC: a procedure cannot be defined inside a block'
+	err	'gBASIC: a procedure cannot be defined inside a block'
+ unopen: take	, BLK
+	jyes	unopen
+	jump	open
     no: gboops	'gBASIC: name expected'
 end calminstruction
 
@@ -2744,6 +3509,143 @@ calminstruction stmt.FUNCTION?
 	call	procedure
 end calminstruction
 
+; strings inside local arrays and records end with the procedure
+calminstruction release
+	local	i, n, a, c, v, top, end_, one
+	compute i, 0
+	compute n, NSYM
+  each: check	i < n
+	jno	done
+	arrange a, SYM.i.=scope
+	check	a = SCOPE
+	jno	step
+	arrange a, SYM.i.=type
+	transform a
+	match	=p, a
+	jyes	step
+	arrange a, SYM.i.=code
+	compute c, a
+	arrange a, SYM.i.=array
+	compute v, a
+	check	v
+	jyes	array
+	check	c >= 16
+	jno	step
+	arrange PATH, =p.=addr i
+	compute PTYPE, c
+	call	release_at
+	jump	step
+ array: compute FOUND, 0
+	compute PTYPE, c
+	call	holds_strings
+	check	FOUND
+	jno	step
+	; from the last element down to 0
+	compute one, v
+	arrange a, KON.NKON
+	publish a:, one
+	gbir	=i.=const NKON
+	compute NKON, NKON+1
+	arrange VT, =i
+	call	hidden
+	compute v, VID
+	gbir	=i.=store v
+	call	newlabel
+	compute top, LID
+	gbir	=x.=label top
+	arrange a, KON.NKON
+	compute one, 1
+	publish a:, one
+	gbir	=i.=load v
+	gbir	=i.=const NKON
+	compute NKON, NKON+1
+	gbir	=i.=sub
+	gbir	=i.=store v
+	arrange PATH, =p.=addr i | =i.=load v | =p.=index c
+	compute PTYPE, c
+	call	release_at
+	gbir	=i.=load v
+	gbir	=x.=jnz top
+  step: compute i, i+1
+	jump	each
+  done:
+end calminstruction
+
+calminstruction release_at:		; PATH, PTYPE: empty every string there
+	local	a, i, n, p, t, c
+	arrange p, PATH
+	compute t, PTYPE
+	check	t = 3
+	jyes	str
+	check	t >= 16
+	jno	done
+	compute a, t - 16
+	arrange i, TYP.a.=first
+	compute i, i
+	arrange n, TYP.a.=count
+	compute n, i + n
+  each: check	i < n
+	jno	done
+	arrange a, FLD.i.=code
+	compute PTYPE, a
+	arrange PATH, p | =p.=field i
+	take	RSTK, i
+	take	RSTK, n
+	take	RSTK, t
+	take	RSTK, p
+	call	release_at
+	take	, p
+	take	p, RSTK
+	take	, t
+	take	t, RSTK
+	take	, n
+	take	n, RSTK
+	take	, i
+	take	i, RSTK
+	compute i, i+1
+	jump	each
+   str: arrange a, KON.NKON
+	compute c, ''
+	publish a:, c
+	arrange CODE, p | =s.=const NKON | =s.=put
+	compute NKON, NKON+1
+	call	putcode
+  done: arrange PATH, p
+	compute PTYPE, t
+end calminstruction
+
+calminstruction holds_strings:		; PTYPE -> FOUND = 1
+	local	a, i, n, t
+	compute t, PTYPE
+	check	t = 3
+	jyes	yes
+	check	t >= 16
+	jno	done
+	compute a, t - 16
+	arrange i, TYP.a.=first
+	compute i, i
+	arrange n, TYP.a.=count
+	compute n, i + n
+  each: check	i < n
+	jno	done
+	arrange a, FLD.i.=code
+	compute PTYPE, a
+	take	RSTK, i
+	take	RSTK, n
+	take	RSTK, t
+	call	holds_strings
+	take	, t
+	take	t, RSTK
+	take	, n
+	take	n, RSTK
+	take	, i
+	take	i, RSTK
+	compute i, i+1
+	jump	each
+   yes: compute FOUND, 1
+  done: compute PTYPE, t
+end calminstruction
+
 calminstruction close_proc
 	local	k
 	check	SCOPE & PKIND = AV
@@ -2751,6 +3653,8 @@ calminstruction close_proc
 	call	top
 	match	=none, FRAME
 	jno	open
+	gbir	=x.=epilog SCOPE
+	call	release
 	gbir	=x.=endproc SCOPE
 	call	check_labels
 	compute SCOPE, 0
@@ -2892,6 +3796,30 @@ end calminstruction
 ; --- raw blocks
 
 
+; INCLUDE 'file': done at the end of the line, by INTERCEPT
+define INCL
+calminstruction stmt.INCLUDE?
+	check	KIND = K_STR
+	jno	no
+	arrange INCL, TOK
+	call	next
+	exit
+    no: gboops	'gBASIC: file name expected after INCLUDE'
+end calminstruction
+
+; OPTION GUI: no console, errors are shown in a window
+define GUI_ gui
+calminstruction stmt.OPTION?
+	local	v
+	match	=GUI?, TOK
+	jno	no
+	compute v, 1
+	publish GUI_:, v
+	call	next
+	exit
+    no: gboops	'gBASIC: GUI expected after OPTION'
+end calminstruction
+
 calminstruction stmt.COMMENT?
 	compute RAW, 1
 	compute NEST, 1
@@ -2958,7 +3886,11 @@ end calminstruction
 
 calminstruction statement
 	local	a, r
-	check	KIND = K_ID
+	check	INTYPE
+	jno	plain
+	call	typefields
+	exit
+ plain: check	KIND = K_ID
 	jno	bad
 	arrange a, STMT.TOK?
 	match	r:priormacro, a, :
@@ -2967,14 +3899,11 @@ calminstruction statement
 	; name(...) = value, name = value, or a SUB call
 	match	== r?, TEXT
 	jyes	let
+	match	=. r?, TEXT
+	jyes	let
 	match	( r?, TEXT
 	jyes	bracket
-	arrange a, FWD.NAME?.=id
-	check	defined a
-	jyes	sub
-	arrange a, NAME
-	stringify a
-	gboops	'gBASIC: unknown statement "' bappend a bappend '"'
+	jump	sub
 bracket:
 	call	findvar
 	check	FOUND
@@ -2993,13 +3922,20 @@ keyword:
 	gboops	'gBASIC: statement expected, found "' bappend a bappend '"'
 end calminstruction
 
-calminstruction intercept! &line&
+; Every line of the program comes here, through INTERCEPT, which is the macro "?". It does not
+; see the lines of an INCLUDEd file, because they are read while it is being executed; ENTER
+; defines another one for them.
+?DEPTH = 0
+calminstruction handle: &line&
 	local	a, n, any
 	match	=BASIC=.=finish, line
 	jyes	finish
 	; with FIX in use fasm2 ends every include with this line, meaning its own "?"
 	match	=purge ? =, =include any?, line
 	jyes	fix
+	; the end of an INCLUDE, said below
+	match	=purge ?, line
+	jyes	leave
 	check	RAW
 	jyes	raw
 	match	, line
@@ -3053,7 +3989,20 @@ define: call	deflabel
 	jno	done
    if1: call	end_if
 	jump	eol
-  done: exit
+  done: match	, INCL
+	jyes	over
+	arrange a, =include INCL=, =BASIC=.=enter
+	arrange INCL,
+	compute DEPTH, DEPTH+1
+	check	DEPTH > 8
+	jyes	deep
+	assemble a
+	gbasm	purge ?
+	compute DEPTH, DEPTH-1
+	exit
+  deep: compute DEPTH, DEPTH-1
+	err	'gBASIC: INCLUDE is nested too deeply'
+  over: exit
 
    raw: check	RAW = 2
 	jyes	rawasm
@@ -3083,6 +4032,9 @@ endraw: compute RAW, 0
 	compute NRAW, NRAW+1
 	exit
 
+ leave: assemble line
+	exit
+
    fix: gbasm	mvmacro intercept,?
 	assemble line
 	gbasm	mvmacro ?,intercept
@@ -3090,6 +4042,103 @@ endraw: compute RAW, 0
 
 finish: gbasm	mvmacro intercept,?
 	call	close
+end calminstruction
+
+calminstruction intercept! &line&
+	call	handle, line
+end calminstruction
+
+; given to INCLUDE as the line to start the file with
+macro enter
+	calminstruction ?! &line&
+		call	BASIC.handle, line
+	end calminstruction
+end macro
+
+; ---- layout of records ---------------------------------------------------------------
+; For a projection with addresses: TYP.t.size and FLD.n.offset, with strings and addresses
+; of LW bytes. Valid until the next projection asks.
+
+?LW = 4
+?TSIZE = 0
+?TALIGN = 1
+calminstruction sizeof_ 		; AV = code -> TSIZE, TALIGN
+	local	a
+	compute TSIZE, 4
+	check	AV < 3
+	jyes	same
+	compute TSIZE, LW
+	check	AV = 3
+	jyes	same
+	compute TSIZE, 8
+	check	AV = 4
+	jyes	same
+	compute TSIZE, 1
+	check	AV = 5
+	jyes	same
+	compute a, AV - 16
+	arrange TSIZE, TYP.a.=size
+	compute TSIZE, TSIZE
+	arrange TALIGN, TYP.a.=align
+	compute TALIGN, TALIGN
+	exit
+  same: compute TALIGN, TSIZE
+end calminstruction
+
+calminstruction layout_types
+	local	t, i, n, a, o, m
+	compute t, 1
+  type: check	t <= NTYP
+	jno	done
+	arrange i, TYP.t.=first
+	compute i, i
+	arrange n, TYP.t.=count
+	compute n, i + n
+	compute o, 0
+	compute m, 1
+ field: check	i < n
+	jno	close
+	arrange a, FLD.i.=code
+	compute AV, a
+	call	sizeof_
+	compute o, (o + TALIGN - 1) and not (TALIGN - 1)
+	arrange a, FLD.i.=offset
+	publish a, o
+	compute o, o + TSIZE
+	check	TALIGN > m
+	jno	fnext
+	compute m, TALIGN
+ fnext: compute i, i+1
+	jump	field
+ close: compute o, (o + m - 1) and not (m - 1)
+	arrange a, TYP.t.=size
+	publish a, o
+	arrange a, TYP.t.=align
+	publish a, m
+	compute t, t+1
+	jump	type
+  done:
+end calminstruction
+
+; bytes of the variable VID -> TSIZE, its type's alignment -> TALIGN
+calminstruction symsize
+	local	a
+	arrange a, SYM.VID.=type
+	transform a
+	match	=p, a
+	jyes	pointer
+	arrange a, SYM.VID.=code
+	compute AV, a
+	call	sizeof_
+	arrange a, SYM.VID.=array
+	compute a, a
+	check	a
+	jno	done
+	compute TSIZE, TSIZE * a
+	exit
+  pointer: compute TSIZE, LW
+	compute TALIGN, LW
+  done:
 end calminstruction
 
 ; ---- replay ---------------------------------------------------------------------------
@@ -3147,6 +4196,8 @@ calminstruction replay			; every recorded operation -> TGT
 	jyes	wake
 	match	=x.=endproc r, op
 	jyes	wake
+	match	=x.=epilog r, op
+	jyes	wake
 	match	=x.=asm r, op
 	jyes	wake
 	check	LIVE
@@ -3181,6 +4232,8 @@ calminstruction close
 	jyes	inraw
 	check	SCOPE
 	jyes	inproc
+	check	INTYPE
+	jyes	intype
 	call	top
 	match	=none, FRAME
 	jno	open
@@ -3190,6 +4243,8 @@ calminstruction close
  inraw: err	'gBASIC: unclosed COMMENT or ASM block at end of program'
 	jump	empty
 inproc: err	'gBASIC: unclosed SUB or FUNCTION at end of program'
+	jump	empty
+intype: err	'gBASIC: unclosed TYPE at end of program'
 	jump	empty
   open: match	k r, FRAME
 	stringify k
@@ -3241,7 +4296,7 @@ end irpv
 
 ; the definitions above only gave the instructions something to bind to:
 ; every value stack starts out empty
-restore QMAIN,QPROC,EC,ET,EV,OPS,OPP,ARGC,TSTK,BLK,FSTK,NMSTK,TYSTK
+restore QMAIN,QPROC,EC,ET,EV,EP,ER,OPS,OPP,ARGC,TSTK,BLK,FSTK,NMSTK,TYSTK,RSTK
 
 ; the added CALM commands have done their work
 purge calminstruction?.gbir?, calminstruction?.gboops?

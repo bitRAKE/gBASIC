@@ -1,0 +1,6 @@
+PRINT "start"
+DIM a(3) : t a()
+PRINT "BAD"
+SUB t(x())
+FOR i% = 0 TO 9 : x(i%) = i% : NEXT
+END SUB

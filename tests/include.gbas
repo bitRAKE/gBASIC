@@ -1,0 +1,11 @@
+; INCLUDE, nested; everything behaves as if it stood here
+PRINT two(3)
+INCLUDE "lib/one.gbas"
+PRINT FROM_LIB, one(4), " line ", \
+	"continued"
+COMMENT
+INCLUDE "nothing"
+END COMMENT
+IF one(1) = 2 THEN
+	PRINT "done"
+END IF

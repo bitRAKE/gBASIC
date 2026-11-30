@@ -1,0 +1,4 @@
+FUNCTION two(x)
+	RETURN x + 1
+END FUNCTION
+PRINT "from two"

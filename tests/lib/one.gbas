@@ -1,0 +1,4 @@
+; included by include.gbas
+CONST FROM_LIB = 7
+INCLUDE "more/two.gbas"
+FUNCTION one(x) : RETURN x * two(1) : END FUNCTION

@@ -45,6 +45,8 @@ define KONS BASIC.kon
 define PROCS BASIC.proc
 define LABNS BASIC.labn
 define DATS BASIC.dat
+define FLDS BASIC.fld
+define TYPS BASIC.typ
 define RAWB BASIC.rawb
 
 if BITS = 64
@@ -385,6 +387,24 @@ calminstruction s.store id
 	gbasm	call run.free
 end calminstruction
 
+calminstruction x.check 			; subscript, limit
+	call	second
+	check	LAZY2
+	jno	regs
+	call	operand
+	call	need_int
+	gbout	=cmp =eax, OPD
+	gbasm	ja run.err_bounds
+	compute R, R_INT
+	exit
+  regs: call	need_int
+	gbasm	pop wcx
+	gbasm	cmp ecx,eax
+	gbasm	ja run.err_bounds
+	gbasm	mov eax,ecx
+	compute R, R_INT
+end calminstruction
+
 calminstruction x.bound n
 	local	v
 	match	=i, LK
@@ -459,6 +479,126 @@ calminstruction s.astore id
 	gbasm	mov wbx,[wdx+wcx*W]
 	gbasm	mov [wdx+wcx*W],wax
 	gbasm	mov wax,wbx
+	gbasm	call run.free
+end calminstruction
+
+; ---- addresses ----------------------------------------------------------------
+
+calminstruction p.addr id
+	call	flush_all
+	call	address, id
+	gbout	=lea wax_, [ADDR]
+	compute R, R_STR
+end calminstruction
+
+calminstruction p.load id
+	call	flush_all
+	call	address, id
+	gbout	=mov wax_, [ADDR]
+	compute R, R_STR
+end calminstruction
+
+calminstruction p.store id
+	call	need_str
+	call	address, id
+	gbout	=mov [ADDR], wax_
+end calminstruction
+
+calminstruction p.field id
+	local	o
+	call	need_str
+	arrange o, FLDS.id.=offset
+	compute o, o
+	compute R, R_STR
+	check	o
+	jno	done
+	gbout	=add wax_, o
+  done:
+end calminstruction
+
+calminstruction p.index code
+	local	n
+	compute BASIC.AV, code
+	call	BASIC.sizeof_
+	compute n, BASIC.TSIZE
+	call	need_int
+	check	n = 1 | n = 2 | n = 4 | n = 8
+	jyes	scaled
+	gbout	=imul =eax, =eax, n
+	compute n, 1
+scaled: gbasm	pop wcx
+	gbout	=lea wax_, [wcx_+wax_*n]
+	compute R, R_STR
+end calminstruction
+
+calminstruction i.get
+	call	need_str
+	gbasm	mov eax,[wax]
+	compute R, R_INT
+end calminstruction
+
+calminstruction b.get
+	call	need_str
+	gbasm	movzx eax,byte [wax]
+	compute R, R_INT
+end calminstruction
+
+calminstruction f.get
+	call	need_str
+	gbasm	fld dword [wax]
+	compute R, R_SNG
+	compute UNR, 0
+end calminstruction
+
+calminstruction d.get
+	call	need_str
+	gbasm	fld qword [wax]
+	compute R, R_FLT
+end calminstruction
+
+calminstruction s.get
+	call	need_str
+	gbasm	mov wax,[wax]
+	gbasm	call run.dup
+	compute R, R_STR
+end calminstruction
+
+iterate <t,size,reg,mask>, i,dword,eax,0FFFFFFFFh, b,byte,al,0FFh
+	calminstruction t.put
+		match	=i, LK
+		jno	code
+		check	LV
+		jyes	code
+		call	operand
+		compute OPD, OPD and mask
+		call	need_str
+		gbout	=mov =size [wax_], OPD
+		exit
+	  code: call	need_int
+		gbasm	pop wcx
+		gbasm	mov [wcx],reg
+	end calminstruction
+end iterate
+
+calminstruction f.put
+	call	need_sng
+	compute UNR, 0
+	gbasm	pop wcx
+	gbasm	fstp dword [wcx]
+end calminstruction
+
+calminstruction d.put
+	call	need_flt
+	gbasm	pop wcx
+	gbasm	fstp qword [wcx]
+end calminstruction
+
+calminstruction s.put
+	call	need_str
+	gbasm	pop wcx
+	gbasm	mov wdx,[wcx]
+	gbasm	mov [wcx],wax
+	gbasm	mov wax,wdx
 	gbasm	call run.free
 end calminstruction
 
@@ -1009,7 +1149,7 @@ end calminstruction
 
 calminstruction x.proc id
 	local	i, a, n, p, off, size, t
-	; locals and the result get eight bytes each below the frame pointer
+	; locals and the result are below the frame pointer, in units of eight bytes
 	compute i, 0
 	compute n, 0
 	compute ARGSIZE, 0
@@ -1021,7 +1161,9 @@ calminstruction x.proc id
 	arrange a, SYMS.i.=param
 	check	a
 	jyes	param
-	compute n, n+1
+	compute BASIC.VID, i
+	call	BASIC.symsize
+	compute n, n + (BASIC.TSIZE + 7) shr 3
 	compute off, -8*n
 	arrange a, SLOTS.i
 	publish a, off
@@ -1080,9 +1222,12 @@ calminstruction x.leave id
 	gbout	=jmp EPI.id
 end calminstruction
 
+calminstruction x.epilog id
+	gbout	EPI.id:
+end calminstruction
+
 calminstruction x.endproc id
 	local	i, a, t, res
-	gbout	EPI.id:
 	arrange a, PROCS.id.=res
 	compute res, a
 	compute i, 0
@@ -1095,6 +1240,9 @@ calminstruction x.endproc id
 	transform t
 	match	=s, t
 	jno	step
+	arrange t, SYMS.i.=array
+	check	t
+	jyes	step
 	call	address, i
 	gbout	=mov wax_, [ADDR]
 	gbasm	call run.free
@@ -1161,6 +1309,8 @@ macro addon_fatal
 end macro
 
 calminstruction begin
+	compute BASIC.LW, W
+	call	BASIC.layout_types
 	gbasm	program_start
 end calminstruction
 
@@ -1289,7 +1439,7 @@ nodata:
 end calminstruction
 
 calminstruction variables
-	local	i, a, n, t, size
+	local	i, a, n, t, size, j, o, k
 	gbasm	data_fixed
 	compute i, 0
   each: check	i < BASIC.NSYM
@@ -1297,30 +1447,46 @@ calminstruction variables
 	arrange a, SYMS.i.=scope
 	check	a
 	jyes	step
-	arrange t, SYMS.i.=type
-	transform t
-	compute size, 4
-	match	=d, t
-	jno	count
-	compute size, 8
- count: match	=s, t
-	jno	sized
-	compute size, W
- sized: arrange a, SYMS.i.=array
-	compute n, a
-	check	n
-	jyes	place
-	compute n, 1
- place: arrange a, SYMS.i.=name
+	compute BASIC.VID, i
+	call	BASIC.symsize
+	compute n, BASIC.TSIZE
+	compute size, BASIC.TALIGN
+	gbout	=align size
+	arrange a, SYMS.i.=name
 	transform a
 	match	, a
 	jyes	anon
-	; module variables are visible to ASM blocks as gb.name, labels with a size
+	; module variables are visible to ASM blocks as gb.name, labels with the size of an element
+	arrange t, SYMS.i.=code
+	compute BASIC.AV, t
+	compute k, t
+	call	BASIC.sizeof_
+	compute size, BASIC.TSIZE
 	arrange t, GB.a?
 	gbout	=label t : size =at VARS.i
-  anon: gbout	=align size
-	gbout	VARS.i:
-	compute n, n*size
+	check	k >= 16
+	jno	anon
+	; and the fields of a record as gb.name.field
+	compute k, k - 16
+	arrange j, TYPS.k.=first
+	compute j, j
+	arrange k, TYPS.k.=count
+	compute k, j + k
+ field: check	j < k
+	jno	anon
+	arrange o, FLDS.j.=code
+	compute BASIC.AV, o
+	call	BASIC.sizeof_
+	compute size, BASIC.TSIZE
+	arrange o, FLDS.j.=offset
+	compute o, o
+	arrange t, FLDS.j.=name
+	transform t
+	arrange t, GB.a?.t?
+	gbout	=label t : size =at VARS.i+o
+	compute j, j+1
+	jump	field
+  anon: gbout	VARS.i:
 	gbout	=rb n
   step: compute i, i+1
 	jump	each

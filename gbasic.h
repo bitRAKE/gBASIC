@@ -188,6 +188,7 @@ static int32_t i_or(int32_t a, int32_t b) { return a | b; }
 static int32_t i_xor(int32_t a, int32_t b) { return a ^ b; }
 static int32_t i_idiv(int32_t a, int32_t b) { if (!b) fail("Division by zero"); return b == -1 ? i_neg(a) : a / b; }
 static int32_t i_mod(int32_t a, int32_t b) { if (!b) fail("Division by zero"); return b == -1 ? 0 : a % b; }
+static int32_t x_check(int32_t i, int32_t n) { if ((uint32_t)i > (uint32_t)n) fail("Subscript out of range"); return i; }
 static void bound(int32_t i, int32_t n) { if ((uint32_t)i > (uint32_t)n) fail("Subscript out of range"); }
 
 #define FLOATS(t, T) \

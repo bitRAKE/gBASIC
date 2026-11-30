@@ -9,6 +9,8 @@ namespace BASIC
 		define ext 'ir'
 		define SYMS BASIC.sym
 		define KONS BASIC.kon
+		define FLDS BASIC.fld
+		define TYPS BASIC.typ
 
 		calminstruction text line
 			emit	lengthof line, line
@@ -104,7 +106,7 @@ namespace BASIC
 			call	text, s
 		end calminstruction
 
-		iterate op, proc,endproc
+		iterate op, proc,epilog,endproc
 			calminstruction x.op n
 				local	s, t
 				arrange s, =op n
@@ -121,12 +123,56 @@ namespace BASIC
 			end calminstruction
 		end iterate
 
-		iterate op, ret,end,leave,call,bound,nl,i2d,d2i,f2d,d2f,randomize,timer,clock,restore,asm
+		iterate op, ret,end,leave,call,bound,check,nl,i2d,d2i,f2d,d2f,randomize,timer,clock,restore,asm
 			calminstruction x.op args&
 				local	s
 				arrange s, =op
 				call	show, s, args
 			end calminstruction
+		end iterate
+
+		iterate op, addr,load,store
+			calminstruction p.op id
+				local	w
+				arrange w, =p.=op
+				call	onsym, w, id
+			end calminstruction
+		end iterate
+
+		calminstruction p.field id
+			local	s, a
+			arrange a, FLDS.id.=name
+			transform a
+			stringify a
+			compute s, 9 bappend 'p.field ' bappend a
+			call	text, s
+		end calminstruction
+
+		calminstruction p.index code
+			local	s, a
+			check	code >= 16
+			jyes	record
+			compute BASIC.AV, code
+			call	BASIC.codetype
+			arrange a, =BASIC=.=VT
+			transform a
+			jump	go
+		record: compute a, code - 16
+			arrange a, TYPS.a.=name
+			transform a
+		    go: stringify a
+			compute s, 9 bappend 'p.index ' bappend a
+			call	text, s
+		end calminstruction
+
+		iterate t, i,f,d,s,b
+			iterate op, get,put
+				calminstruction t.op
+					local	w
+					arrange w, =t.=op
+					call	show, w
+				end calminstruction
+			end iterate
 		end iterate
 
 		iterate t, i,f,d,s

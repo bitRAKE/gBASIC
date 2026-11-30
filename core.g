@@ -83,6 +83,7 @@ macro operations def*
 	def x,timer, , d
 	def x,clock, , i
 	def x,randomize, i, none
+	def x,check, <i i>, i
 	def x,end, , none
 end macro
 

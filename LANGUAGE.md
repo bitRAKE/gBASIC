@@ -13,15 +13,41 @@ Syntax is coordinated with fasmg: its tokenizer, comments, numbers and strings a
 
 ## Types
 
-| name | type | |
-|---|---|---|
-| `a` | double | x87 / IEEE, 53 bits |
-| `a%` | integer | 32 bits, wraps around |
-| `a$` | string | |
+| name | declared | | |
+|---|---|---|---|
+| `a` | `AS SINGLE` | floating point, 24 bits | what a name without suffix is |
+| | `AS DOUBLE` | floating point, 53 bits | |
+| `a%` | `AS INTEGER` | 32 bits, wraps around | |
+| `a$` | `AS STRING` | | |
+| | `AS BYTE` | 0..255 | a way to store an integer: it is cut to 8 bits when stored |
+| | `AS name` | record | see below |
 
-`DEFINT` / `DEFDBL` change the type of names without a suffix from that line on. `AS INTEGER`, `AS DOUBLE` and
-`AS STRING` override the suffix in `DIM` and parameter lists. Assigning a double to an integer rounds to even and
-is range checked. Truth is -1 / 0.
+`DEFINT`, `DEFSNG` and `DEFDBL` change the type of names without a suffix from that line on. `AS` overrides the suffix in `DIM`,
+`TYPE` and parameter lists. Assigning a floating point value to an integer rounds to even and is range checked. Truth is -1 / 0.
+
+Every operation on singles is rounded to a single, every operation on doubles to a double, on every target alike. A single
+and a double give a double, a single and an integer a single. `/` of two integers gives a single, after `DEFDBL` a double. A
+single is printed with 7 digits, a double with 15.
+
+A floating point constant has no size of its own: it is kept as a double and takes the type of what it meets. `d = 0.1` is the
+double 0.1 if `d` is a double, and `x * 3.14159265358979` stays single if `x` is one. Where nothing decides, as in `PRINT 1 / 3`, it is
+a single, or a double if it was written with more than seven digits. `CSNG` and `CDBL` convert.
+
+## Records
+
+```
+TYPE vec
+	x AS SINGLE, y AS SINGLE
+END TYPE
+TYPE ball
+	pos AS vec, speed AS vec		; a record inside a record
+	name$, colour%
+END TYPE
+DIM b AS ball, all(99) AS ball
+b.pos.x = 3 : all(0) = b			; a copy, of everything
+```
+
+Fields are declared like variables, by suffix or `AS`. A `TYPE` is defined before it is used, at module level.
 
 ## Operators, weakest first
 
@@ -46,23 +72,51 @@ DO [WHILE e | UNTIL e] / LOOP [WHILE e | UNTIL e]
 EXIT FOR|DO|WHILE|SUB|FUNCTION		CONTINUE FOR|DO|WHILE
 GOTO l	  GOSUB l    RETURN		ON e GOTO l, ...    ON e GOSUB l, ...
 DIM v [AS type], a(n), a(n, m)		subscripts 0..n, checked; bounds are constants
-CONST name = constant, ...		SWAP a, b
+TYPE name / field AS type, ... / END TYPE
+CONST name = constant, ...		SWAP a, b		variables, elements, fields
 DATA constant, ...    READ v, ...    RESTORE [label]
 RANDOMIZE [n]				the same n gives the same numbers on every target
 END    STOP
+INCLUDE 'file'				its lines, as if they stood here
+OPTION GUI				no console; runtime errors appear in a window (x86, x64)
 ASM / END ASM				assembly language (x86, x64), see below
 ```
+
+The name of an `INCLUDE`d file is relative to the file it stands in, or to the directories of the assembler. `INCLUDE` cannot be used while a `fix` of
+fasm2 is in effect that was made outside of the program (one in an `ASM` block ends with it).
 
 ## Procedures
 
 ```
-SUB name[(a, b$, c AS INTEGER)] ... END SUB
+SUB name[(parameter, ...)] ... END SUB
 FUNCTION name[(...)] [AS type] ... END FUNCTION
+
+parameter:	a    b$    c AS DOUBLE		by value
+		BYREF n%			the caller's variable, element or field itself
+		r AS vec			records are always the caller's
+		v()    m(,) AS BYTE		an array of one or two dimensions, the caller's
 ```
 
-May be used before they are defined, and recursively. Parameters are passed by value; other variables are local
-and start at zero. Module variables become visible with `SHARED v` inside the procedure or `DIM SHARED v` at module
-level; arrays and constants always are. Labels are local. A function returns with `name = e` or `RETURN e`.
+May be used before they are defined, and recursively. Other variables are local and start at zero, arrays and records too. Module variables
+become visible with `SHARED v` inside the procedure or `DIM SHARED v` at module level; the module's arrays and constants always are.
+Labels are local. A function returns with `name = e` or `RETURN e`, a value that is not a record.
+
+```
+SUB sort(v())
+	FOR i% = 1 TO UBOUND(v)
+		FOR j% = i% TO 1 STEP -1
+			IF v(j%) < v(j% - 1) THEN SWAP v(j%), v(j% - 1)
+		NEXT
+	NEXT
+END SUB
+SUB move(b AS ball, dx, dy) : b.pos.x = b.pos.x + dx : b.pos.y = b.pos.y + dy : END SUB
+SUB count(BYREF n%) : n% = n% + 1 : END SUB
+
+sort a() : move all(3), 1, 0 : count all(3).colour%
+```
+
+A `BYREF` argument has exactly the type of the parameter. An expression can be given too, a bracketed variable (`count (n%)+0`, `f((x))`) is one: the procedure then
+gets a temporary variable. `UBOUND(a [, dimension])` is the highest subscript, `LBOUND` is 0.
 
 Call a SUB as `name a, b`, `name(a, b)` or `CALL name(a, b)`. At the start of a line `name :` is a label, so use `CALL`
 there; the compiler says so.
@@ -73,7 +127,7 @@ The text between `ASM` and `END ASM` is ordinary source for the assembler: instr
 `macro`, `include`, and with fasm2 `@@`, `times`, `irps` and every instruction set.
 
 - `gb.name` is the label of a module variable or array and has its size: `fld [gb.x]`, `mov [gb.a%+4*i],5`.
-  Doubles are qwords, integers dwords, strings pointers (0 = empty string). Array elements are contiguous, the last
+  Singles and integers are dwords, doubles qwords, strings pointers (0 = empty string), the fields of a record `gb.name.field`. Array elements are contiguous, the last
   subscript varies fastest. Local variables and constants have no name.
 - All registers except `ebp`/`rbp` and `esp`/`rsp` may be changed. The x87 stack has to be empty again at the end, and its
   control word as it was. On x64 the stack is not aligned for calling API functions.
@@ -83,10 +137,11 @@ The text between `ASM` and `END ASM` is ordinary source for the assembler: instr
 
 ## Functions
 
-`ABS SGN INT FIX CINT CDBL` · `ATN COS EXP LOG SIN SQR TAN` · `RND TIMER` · `LEN ASC VAL INSTR` ·
+`ABS SGN INT FIX CINT CSNG CDBL` · `ATN COS EXP LOG SIN SQR TAN` · `RND TIMER` · `LEN ASC VAL INSTR` · `UBOUND LBOUND` ·
 `CHR$ STR$ LEFT$ RIGHT$ MID$ UCASE$ LCASE$`
 
-`UCASE$` and `LCASE$` affect ASCII letters only.
+`UCASE$` and `LCASE$` affect ASCII letters only. `ATN` … `TAN` are computed as doubles; the result has the type of the argument.
+`TIMER` is the time in seconds since the program was started, a double. `VAL` is a double.
 
 ## Runtime errors
 
@@ -107,4 +162,4 @@ Graphics for Vulkan, OpenGL, Direct3D 12 and WebGL: [gfx/GRAPHICS.md](gfx/GRAPHI
 
 ## Not there yet
 
-Files, string arrays as parameters, arrays by reference, user-defined types, local arrays, `ON ERROR`, `PRINT USING`.
+Files, functions that return records, arrays inside records, bounds that are not constant, `ON ERROR`, `PRINT USING`.

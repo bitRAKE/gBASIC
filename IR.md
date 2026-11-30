@@ -23,30 +23,41 @@ With fasm2, headers such as `win64a.inc`, `macro/if.inc` or `listing.inc` can be
 ## Operations
 
 An operation is `class.name`, followed by at most one operand that is a plain non-negative number. Classes: `i` integer, `f`
-double, `s` string, `x` no type. Classes keep operation names from shadowing instructions inside a projection.
+single, `d` double, `s` string, `p` address, `b` byte (in memory only), `x` no type. Classes keep operation names from shadowing
+instructions inside a projection.
 
 | operation | stack | |
 |---|---|---|
 | `T.const k` | → T | constant `kon.k` |
 | `T.load v` `T.store v` | → T, T → | symbol `v` |
-| `T.aload v` `T.astore v` | i → T, i T → | element of array `v` |
+| `T.aload v` `T.astore v` | i → T, i T → | element of array `v`; only arrays of the module with elements i f d s |
 | `x.bound n` | i → i | checks 0..n |
+| `x.check` | i i → i | checks 0..second |
+| `p.addr v` | → p | address of symbol `v`, which has `mem` set then |
+| `p.load v` `p.store v` | → p, p → | an address kept in symbol `v` (`BYREF`, records and arrays as parameters) |
+| `p.field n` | p → p | address of field `n` of the record there |
+| `p.index c` | p i → p | address of an element, `c` = code of its type |
+| `T.get` `T.put` | p → T, p T → | what is at an address; `b.get` gives, and `b.put` takes, an i |
 | plain operations | | listed with their signatures in `core.g` (`BASIC.operations`) |
-| `f.read` `s.read` `x.restore` `x.restore_at l` | | DATA |
+| `d.read` `s.read` `x.restore` `x.restore_at l` | | DATA |
 | `x.label l` `x.jump l` | | |
 | `x.jz l` `x.jnz l` | i → | |
 | `x.gosub l` `x.ret` | | |
-| `x.proc p` `x.endproc p` `x.leave p` | | body of a procedure, jump to its exit |
+| `x.proc p` `x.epilog p` `x.endproc p` `x.leave p` | | body of a procedure; what it does before it returns; jump to there |
 | `x.call p` | arguments → result | |
 | `x.end` `x.line n` | | |
 | `x.asm n` | | block `n` of `rawb.n.0` … `rawb.n.(count-1)`, count in `rawb.n.n` |
+
+The mathematical functions exist for doubles only, with `x.f2d` and `x.d2f` around them for singles. The result of `x.d2f` and of every
+operation of class `f` is rounded to 24 bits.
 
 Guarantees:
 
 1. At every label, jump and statement boundary the stack is empty, apart from the operand a branch consumes. (`FOR` may
    hold the start value across the evaluation of its bounds, which contains no label.)
 2. A string on the stack is owned by it. `load`, `const` and `aload` produce a copy or a counted reference, a consumer
-   releases it, `store` takes it over and releases the old value.
+   releases it, `store` and `put` take it over and release the old value. Strings in local arrays and records are emptied
+   between `x.epilog` and `x.endproc`, in plain IR.
 3. Main program first, ending with `x.end`, then the procedures. Code that cannot be reached is not replayed,
    except ASM blocks; what follows one counts as reachable.
 4. Labels belong to one procedure. Each is defined exactly once.
@@ -55,7 +66,12 @@ Guarantees:
 
 Complete before the first operation is replayed.
 
-- `NSYM`, `sym.v.type|name|scope|param|array|dims|d1|d2` – scope 0 is the module; `array` is the element count
+- `NSYM`, `sym.v.type|name|scope|param|array|dims|d1|d2|code|rec|mem|open|l1|l2` – scope 0 is the module; `array` is the element count. `type`
+  is the letter of what the variable holds (`r` record, `b` byte); `code` the type of its value or elements: 1 `i`, 2 `f`, 3 `s`, 4 `d`, 5 `b`,
+  16 + record. A parameter by reference has type `p`, and `code` says what is there. An array parameter is `open`: `l1`, `l2` are the symbols
+  with its limits, which follow it in the parameter list.
+- `NTYP`, `typ.t.name|first|count`, `NFLD`, `fld.n.name|code|owner`. `layout_types` computes `typ.t.size|align` and `fld.n.offset` for strings of
+  `LW` bytes.
 - `NPROC`, `proc.p.name|ret|res|argc` – `ret` is a type letter or `none`, `res` the result symbol
 - `NKON`, `kon.k` – integer, float or string value
 - `NDATA`, `dat.n.kon|str` – DATA items; `labn.l.data` is the index at a label
@@ -85,7 +101,8 @@ An add-on brings statements, functions and IR operations of its own; `gfx/` is o
   yet loaded), so most operations get an immediate or memory operand. The rest is on the machine stack, floats as
   qwords, which is why calls and deep expressions need no care about the eight x87 registers.
 - **wasm**: the IR stack is the WebAssembly stack. Control flow is a `loop` around `br_table`, one arm per label.
-- **c**: three arrays per function, indexed by the depth, which is known at assembly time.
+  Variables whose address is taken, arrays and records are in linear memory, those of a procedure in a frame on the GOSUB stack.
+- **c**: five arrays per function, indexed by the depth, which is known at assembly time.
 
 ## fasmg notes
 
@@ -105,5 +122,10 @@ An add-on brings statements, functions and IR operations of its own; `gfx/` is o
 - fasm2's labelled data directives drop the context of their arguments (`&definitions`). Put the label on its own line.
 - `push [mem]` needs a size with fasm2.
 - Lines assembled one by one cannot contain REPEAT or ITERATE, which read on from their place in the source. `eval` can.
+- The local variables of a CALM instruction are shared by the levels of a recursion, and it can call itself only when it is defined as `name:`.
+- An instruction, and so the macro `?`, does not see itself while it is being executed. The lines of an included file are read while `include` is
+  being executed; a `?` that has to see them is defined in the line that `include 'file', line` runs first.
+- `a.b` is one name to the tokenizer. `match a?=.b, x` takes it apart.
+- A parameter of `irpv` or `iterate` is replaced in the files that its body includes, too, and in the name of an instruction that it defines.
 - `postpone` blocks run last-registered first; blocks they declare run at their end.
 - fasmg's `core/examples/x86/include/x64.inc` cannot assemble `retn n`; `packages/x86` and fasm2 can.

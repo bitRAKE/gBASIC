@@ -1,0 +1,103 @@
+; TYPE, BYREF, array parameters, local arrays, BYTE
+TYPE vec
+	x AS SINGLE, y AS SINGLE
+END TYPE
+TYPE thing
+	name$
+	pos AS vec
+	n%, flag AS BYTE
+	w AS DOUBLE
+END TYPE
+DIM p AS vec, q AS vec, t(3) AS thing, b(9) AS BYTE, c AS BYTE
+p.x = 1.5 : p.y = p.x * 2 : PRINT p.x, " ", p.y
+q = p : q.x = 9 : PRINT q.x, q.y, " ", p.x
+t(1).name$ = "one" : t(1).pos = p : t(1).pos.y = 7 : t(1).n% = 5 : t(1).flag = 300 : t(1).w = 1/3
+t(2) = t(1) : t(2).name$ = t(2).name$ + "+" : PRINT t(1).name$, t(2).name$, " ", t(2).pos.x, " ", t(2).pos.y, " ", t(2).n%, " ", t(2).flag, " ", t(2).w
+FOR i% = 0 TO 9 : b(i%) = i% * 30 : NEXT : PRINT b(8), " ", b(9), " ", : c = 255 : c = c + 2 : PRINT c
+n% = 3 : x = 2 : s$ = "a"
+inc n% : inc n% : PRINT n%
+twice x, s$ : PRINT x, s$
+twice p.x, t(1).name$ : PRINT p.x, t(1).name$
+DIM a(4), m(2, 3) AS INTEGER
+fill a() : PRINT a(0), a(4), " ", total(a()), " ", UBOUND(a), UBOUND(m, 1), UBOUND(m, 2), LBOUND(a)
+fill2 m(,) : PRINT m(2, 3), m(1, 0)
+move p, 1, 2 : PRINT p.x, " ", p.y
+inc (n%) + 0 : PRINT n% : inc 5
+SWAP a(0), a(4) : PRINT a(0), a(4) : SWAP p.x, p.y : PRINT p.x, " ", p.y : SWAP t(1).name$, s$ : PRINT s$, t(1).name$
+PRINT locals(3), " ", locals(1)
+PRINT names$(2)
+; nested, in both directions; aliasing; a field by reference through two levels
+DIM g(1, 2) AS thing, h AS thing
+g(1, 2).pos.x = 4 : g(1, 2).name$ = "g" : g(0, 1) = g(1, 2) : h = g(0, 1) : h.pos = q : g(0, 0).pos = h.pos
+PRINT g(0, 1).pos.x, g(0, 0).pos.x, " ", h.name$, g(1, 1).name$, "|", h.pos.y
+g(1, 2) = g(1, 2) : PRINT g(1, 2).name$, g(1, 2).pos.x
+rename g(0, 1) : PRINT g(0, 1).name$, " ", g(0, 1).n%, " ", g(0, 1).flag, " ", g(0, 1).w
+sweep g(,) : PRINT g(1, 0).n%, g(1, 2).n%, " ", sum2(g(,))
+alias n%, n% : PRINT n%
+bytes b() : PRINT b(0), b(9), " ", c
+bump c : PRINT c
+FOR i% = 1 TO 3 : h.n% = h.n% + i% : g(0, 0).w = g(0, 0).w + 0.1 : NEXT : PRINT h.n%, " ", g(0, 0).w
+DATA 8, "read", 0.1, 7
+READ h.n%, h.name$, h.w, h.flag : PRINT h.n%, h.name$, " ", h.w, " ", h.flag
+DIM e(3) AS DOUBLE : e(2) = 0.1 : third e(2) : PRINT e(2) : thirds e() : PRINT e(3)
+CALL later("x" + "y") : PRINT deep(5)
+DEFINT : TYPE pair : a : b : END TYPE : DEFSNG : DIM pp AS pair : pp.a = 7 / 2 : PRINT pp.a, pp.b
+END
+SUB rename(t AS thing)
+	t.name$ = t.name$ + "!" : inc t.n% : bump t.flag : third t.w
+	again t
+END SUB
+SUB again(t AS thing) : t.name$ = t.name$ + "?" : inc t.n% : END SUB
+SUB sweep(g(,) AS thing)
+	FOR i% = 0 TO UBOUND(g) : FOR j% = 0 TO UBOUND(g, 2) : g(i%, j%).n% = i% * 10 + j% : NEXT : NEXT
+END SUB
+FUNCTION sum2(g(,) AS thing) AS INTEGER
+	FOR i% = 0 TO UBOUND(g, 1) : sum2 = sum2 + rowsum(g(,), i%) : NEXT
+END FUNCTION
+FUNCTION rowsum(g(,) AS thing, r%) AS INTEGER
+	FOR j% = 0 TO UBOUND(g, 2) : rowsum = rowsum + g(r%, j%).n% : NEXT
+END FUNCTION
+SUB alias(BYREF a%, BYREF b%) : a% = a% + 1 : b% = b% * 10 : a% = b% + 1 : END SUB
+SUB bytes(b() AS BYTE) : b(0) = 511 : b(9) = b(0) - 1 : END SUB
+SUB bump(BYREF c AS BYTE) : c = c - 2 : END SUB
+SUB third(BYREF x AS DOUBLE) : x = x / 3 + 1 : END SUB
+SUB thirds(x() AS DOUBLE)
+	FOR i% = 0 TO UBOUND(x) : x(i%) = i% / 3 : NEXT : SWAP x(0), x(3)
+	third x(3)
+END SUB
+SUB later(BYREF s$) : s$ = s$ + "z" : PRINT s$, " ", : END SUB
+FUNCTION deep(n%) AS STRING
+	DIM part(3) AS STRING, k(2, 2) AS INTEGER
+	k(1, 2) = n% : part(n% MOD 4) = STR$(k(1, 2)) + k2$(k(,))
+	IF n% > 0 THEN RETURN part(n% MOD 4) + deep(n% - 1)
+	RETURN "."
+END FUNCTION
+FUNCTION k2$(k(,) AS INTEGER) : RETURN MID$("abcdefgh", k(1, 2) + k(0, 0) + 1, 1) : END FUNCTION
+SUB inc(BYREF k%) : k% = k% + 1 : END SUB
+SUB twice(BYREF v, BYREF s$)
+	v = v * 2 : s$ = s$ + s$
+	inner v
+END SUB
+SUB inner(BYREF v) : v = v + 0.5 : END SUB
+SUB fill(a())
+	FOR i% = 0 TO UBOUND(a) : a(i%) = i% : NEXT
+END SUB
+FUNCTION total(a())
+	FOR i% = 0 TO UBOUND(a) : total = total + a(i%) : NEXT
+END FUNCTION
+SUB fill2(m(,) AS INTEGER)
+	FOR i% = 0 TO UBOUND(m, 1) : FOR j% = 0 TO UBOUND(m, 2) : m(i%, j%) = i% * 10 + j% : NEXT : NEXT
+END SUB
+SUB move(v AS vec, dx, dy) : v.x = v.x + dx : v.y = v.y + dy : END SUB
+FUNCTION locals(n%)
+	DIM a(20), v AS vec
+	FOR i% = 0 TO 20 : locals = locals + a(i%) : a(i%) = i% : NEXT
+	v.x = v.x + a(n%)
+	IF n% > 1 THEN locals = locals + locals(n% - 1)
+	locals = locals + v.x
+END FUNCTION
+FUNCTION names$(n%)
+	DIM s(5) AS STRING, t(2) AS thing
+	s(n%) = "str" : t(1).name$ = s(n%) + "ing" : t(2) = t(1)
+	names$ = t(2).name$ + s(0) + t(0).name$ + "."
+END FUNCTION

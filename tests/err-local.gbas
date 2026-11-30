@@ -1,0 +1,6 @@
+PRINT "start"
+t 5
+PRINT "BAD"
+SUB t(n%)
+DIM a(2, 4) : PRINT a(2, n%)
+END SUB

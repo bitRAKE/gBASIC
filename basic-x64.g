@@ -11,7 +11,12 @@ irpv other, BASIC.TARGETS
 	err 'gBASIC: an executable has to be the first projection'
 end irpv
 
-format PE64 console
+if defined BASIC.gui
+	format PE64 GUI
+else
+	format PE64 console
+end if
+stack 1000000h,10000h
 
 BASIC.BITS = 64
 

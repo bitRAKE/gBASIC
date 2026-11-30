@@ -123,6 +123,7 @@ end macro
 ; do symbol, file, functions -- an add-on redefines this and calls the previous one
 macro native.libraries do
 	do KERNEL32, 'KERNEL32.DLL', GetStdHandle,WriteFile,ReadFile,ExitProcess,GetTickCount,QueryPerformanceCounter,QueryPerformanceFrequency,SetConsoleOutputCP,WideCharToMultiByte,MultiByteToWideChar
+	do USER32, 'USER32.DLL', MessageBoxW
 	do OLEAUT32, 'OLEAUT32.DLL', SysAllocStringLen,SysFreeString,VarBstrCat,VarBstrFromR4,VarBstrFromR8,VarBstrFromI4,VarR8FromStr
 end macro
 
@@ -230,7 +231,13 @@ macro native.runtime
 		call	run.newline
 		call	run.flush
 		addon_fatal
+		if defined BASIC.gui
+			api	MessageBoxW, 0, wbx, addr run.msg_title, 10h
+		end if
 		api	ExitProcess, 1
+		if defined BASIC.gui
+			run.msg_title: dw 'R','u','n','t','i','m','e',' ','e','r','r','o','r',0
+		end if
 		align 4
 		dd 2*15
 		run.msg_head:

@@ -1,6 +1,6 @@
 ; basic-c.g -- projection: C99 source text, to be compiled with gbasic.h
 ;
-; The evaluation stack becomes four arrays per function, indexed by a depth that is
+; The evaluation stack becomes five arrays per function, indexed by a depth that is
 ; known at assembly time; any optimizing compiler turns them back into registers.
 
 include 'core.g'
@@ -15,6 +15,8 @@ namespace BASIC
 		define PROCS BASIC.proc
 		define LABNS BASIC.labn
 		define DATS BASIC.dat
+		define FLDS BASIC.fld
+		define TYPS BASIC.typ
 		?rets = 0
 		?peak = 0
 		define RETS rets
@@ -74,6 +76,8 @@ namespace BASIC
 		define T_I i
 		define T_F f
 		define T_D d
+		define T_P p
+		define T_B b
 		define T_S s
 		?FNAME = 0
 
@@ -238,6 +242,94 @@ namespace BASIC
 			call	stmt, s
 		end calminstruction
 
+		iterate <op,head>, load,'', addr,'(char *)&'
+			calminstruction p.op id
+				local	s
+				call	cname, id
+				compute s, head bappend STR
+				call	slot, T_P, D
+				compute s, STR bappend ' = ' bappend s
+				call	stmt, s
+				call	push
+			end calminstruction
+		end iterate
+
+		calminstruction p.store id
+			local	s
+			compute D, D-1
+			call	slot, T_P, D
+			compute s, STR
+			call	cname, id
+			compute s, STR bappend ' = ' bappend s
+			call	stmt, s
+		end calminstruction
+
+		calminstruction p.field id
+			local	s, a, n
+			compute n, D-1
+			call	slot, T_P, n
+			compute s, STR
+			arrange a, FLDS.id.=owner
+			compute a, a
+			call	dec, a
+			compute FNAME, s bappend ' = (char *)&((struct T' bappend STR bappend ' *)' bappend s bappend ')->f'
+			call	dec, id
+			compute s, FNAME bappend STR
+			call	stmt, s
+		end calminstruction
+
+		calminstruction p.index code
+			local	s, n, t
+			call	ccode, code
+			compute t, STR
+			compute n, D-1
+			call	slot, T_I, n
+			compute s, ' += (size_t)' bappend STR bappend ' * sizeof(' bappend t bappend ')'
+			compute n, D-2
+			call	slot, T_P, n
+			compute s, STR bappend s
+			call	stmt, s
+			compute D, D-1
+		end calminstruction
+
+		iterate <t,k,c>, i,T_I,'int32_t', f,T_F,'float', d,T_D,'double', b,T_B,'uint8_t', s,T_S,'str'
+			calminstruction t.get
+				local	s, n
+				compute n, D-1
+				call	slot, T_P, n
+				compute s, '*(' bappend c bappend ' *)' bappend STR
+				match	=s, k
+				jno	plain
+				compute s, 's_dup(' bappend s bappend ')'
+			 plain: match	=b, k
+				jno	same
+				call	slot, T_I, n
+				jump	go
+			  same: call	slot, k, n
+			    go: compute s, STR bappend ' = ' bappend s
+				call	stmt, s
+			end calminstruction
+			calminstruction t.put
+				local	s, n
+				compute D, D-2
+				call	slot, T_P, D
+				compute s, '*(' bappend c bappend ' *)' bappend STR
+				compute n, D+1
+				match	=b, k
+				jno	same
+				call	slot, T_I, n
+				jump	go
+			  same: call	slot, k, n
+			    go: match	=s, k
+				jyes	str
+				compute s, s bappend ' = ' bappend STR
+				call	stmt, s
+				exit
+			   str: compute s, 's_set(&' bappend s bappend ', ' bappend STR bappend ')'
+				call	stmt, s
+			end calminstruction
+		end iterate
+
 		calminstruction x.line n
 		end calminstruction
 
@@ -343,6 +435,37 @@ namespace BASIC
 		     s: compute STR, 'str'
 		end calminstruction
 
+		calminstruction ccode code	; code of a type -> STR
+			local	s
+			check	code >= 16
+			jyes	record
+			compute STR, 'uint8_t'
+			check	code = 5
+			jyes	done
+			compute BASIC.AV, code
+			call	BASIC.codetype
+			arrange s, =BASIC=.=VT
+			transform s
+			call	ctype, s
+		  done: exit
+		record: compute s, code - 16
+			call	dec, s
+			compute STR, 'struct T' bappend STR
+		end calminstruction
+
+		calminstruction symtype i	; type of a variable -> STR
+			local	t
+			arrange t, SYMS.i.=type
+			transform t
+			match	=p, t
+			jyes	ref
+			arrange t, SYMS.i.=code
+			compute t, t
+			call	ccode, t
+			exit
+		   ref: compute STR, 'char *'
+		end calminstruction
+
 		calminstruction header id	; -> STR
 			local	s, i, t, a, n
 			arrange t, PROCS.id.=ret
@@ -365,10 +488,9 @@ namespace BASIC
 			jno	first
 			compute s, s bappend ', '
 		 first: compute n, n+1
-			arrange t, SYMS.i.=type
-			transform t
-			call	ctype, t
-			compute s, s bappend STR bappend ' v'
+			compute FNAME, s
+			call	symtype, i
+			compute s, FNAME bappend STR bappend ' v'
 			call	dec, i
 			compute s, s bappend STR
 		  step: compute i, i+1
@@ -390,14 +512,12 @@ namespace BASIC
 			jno	go
 			compute s, a
 		    go: call	dec, s
-			compute s, 'int32_t i[' bappend STR bappend ']; float f[' bappend STR bappend ']; double d[' bappend STR bappend ']; str s[' bappend STR bappend ']; int base = gsp'
+			compute s, 'int32_t i[' bappend STR bappend ']; float f[' bappend STR bappend ']; double d[' bappend STR bappend ']; char *p[' bappend STR bappend ']; str s[' bappend STR bappend ']; int base = gsp'
 			call	stmt, s
 		end calminstruction
 
 		calminstruction close_fn	; return dispatcher, depth
 			local	a, s, n
-			arrange a, PEAK.FN
-			publish a:, TOP
 			compute s, 'ret:	switch (gosub_pop(base)) {'
 			call	text, s
 			compute n, RET0
@@ -417,6 +537,8 @@ namespace BASIC
 			check	INMAIN
 			jno	done
 			compute INMAIN, 0
+			arrange s, PEAK.FN
+			publish s:, TOP
 			call	close_fn
 			compute s, '	return 0;' bappend 10 bappend '}'
 			call	text, s
@@ -439,27 +561,46 @@ namespace BASIC
 			arrange a, SYMS.i.=param
 			check	a
 			jyes	step
-			arrange t, SYMS.i.=type
-			transform t
-			call	ctype, t
+			call	symtype, i
 			compute s, STR bappend ' v'
 			call	dec, i
-			compute s, s bappend STR bappend ' = 0'
+			compute s, s bappend STR
+			arrange a, SYMS.i.=array
+			compute a, a
+			check	a
+			jno	single
+			call	dec, a
+			compute s, s bappend '[' bappend STR bappend '] = {0}'
+			jump	declare
+		single: arrange t, SYMS.i.=type
+			transform t
+			match	=r, t
+			jyes	record
+			compute s, s bappend ' = 0'
+			jump	declare
+		record: compute s, s bappend ' = {0}'
+		declare:
 			call	stmt, s
 		  step: compute i, i+1
 			jump	each
 		  done: call	open_fn
 		end calminstruction
 
-		calminstruction x.endproc id
-			local	s, i, a, t, res
-			arrange a, PROCS.id.=res
-			compute res, a
+		calminstruction x.epilog id
+			local	s
 			compute s, '	goto leave;'
 			call	text, s
 			call	close_fn
 			compute s, 'leave:	gsp = base;'
 			call	text, s
+		end calminstruction
+
+		calminstruction x.endproc id
+			local	s, i, a, t, res, n
+			arrange a, PEAK.FN
+			publish a:, TOP
+			arrange a, PROCS.id.=res
+			compute res, a
 			compute i, 0
 		  each: check	i < BASIC.NSYM
 			jno	done
@@ -470,6 +611,9 @@ namespace BASIC
 			transform t
 			match	=s, t
 			jno	step
+			arrange t, SYMS.i.=array
+			check	t
+			jyes	step
 			call	dec, i
 			compute s, 's_drop(v' bappend STR bappend ')'
 			call	stmt, s
@@ -562,15 +706,37 @@ namespace BASIC
 			call	cstring, i, v
 		 kstep: compute i, i+1
 			jump	kons
-		 kdone: compute i, 0
+		 kdone: ; records
+			compute i, 1
+		  typs: check	i <= BASIC.NTYP
+			jno	tdone
+			call	dec, i
+			compute s, 'struct T' bappend STR bappend ' {'
+			arrange t, TYPS.i.=first
+			compute t, t
+			arrange n, TYPS.i.=count
+			compute n, t + n
+		 field: arrange a, FLDS.t.=code
+			compute a, a
+			compute FNAME, s
+			call	ccode, a
+			compute s, FNAME bappend ' ' bappend STR bappend ' f'
+			call	dec, t
+			compute s, s bappend STR bappend ';'
+			compute t, t+1
+			check	t < n
+			jyes	field
+			compute s, s bappend ' };'
+			call	text, s
+			compute i, i+1
+			jump	typs
+		 tdone: compute i, 0
 		  syms: check	i < BASIC.NSYM
 			jno	sdone
 			arrange a, SYMS.i.=scope
 			check	a
 			jyes	sstep
-			arrange t, SYMS.i.=type
-			transform t
-			call	ctype, t
+			call	symtype, i
 			compute s, 'static ' bappend STR bappend ' v'
 			call	dec, i
 			compute s, s bappend STR

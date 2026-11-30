@@ -29,7 +29,9 @@ namespace BASIC
 		define PROCS BASIC.proc
 		define LABNS BASIC.labn
 		define DATS BASIC.dat
-		iterate name, size,arms,arm,slot,kofs,vofs,imp
+		define FLDS BASIC.fld
+		define FRMS frm
+		iterate name, size,arms,arm,slot,kofs,vofs,imp,frm
 			?name = 0
 		end iterate
 		define SIZES size
@@ -68,6 +70,8 @@ namespace BASIC
 		?TI = 0
 		?TF = 0
 		?TD = 0
+		?FP = 0
+		?FSIZE = 0
 		?TB = 0
 		?INFN = 0
 		?NAMED = 0
@@ -76,9 +80,11 @@ namespace BASIC
 		define T_I i
 		define T_F f
 		define T_S s
+		define T_D d
+		define T_B b
 		?MEMTOP = 0
 		?STKBASE = 0
-		?GSIZE = 262144		; bytes of GOSUB stack
+		?GSIZE = 1048576	; bytes for GOSUB and for local arrays and records
 		?G_SP = 0		; globals: 0 = GOSUB stack pointer, 1 = DATA pointer
 
 		; --- encodings
@@ -382,9 +388,88 @@ namespace BASIC
 			call	host, imp.s.const
 		end calminstruction
 
-		calminstruction rd id		; variable -> stack
+		; variables whose address is taken are in memory, as are arrays and records
+		calminstruction inmem id	; -> NAMED
+			local	a
+			compute NAMED, 1
+			arrange a, SYMS.id.=mem
+			check	a
+			jyes	done
+			arrange a, SYMS.id.=array
+			check	a
+			jyes	done
+			arrange a, SYMS.id.=type
+			transform a
+			match	=r, a
+			jyes	done
+			match	=b, a
+			jyes	done
+			compute NAMED, 0
+		  done:
+		end calminstruction
+
+		calminstruction where id	; address of a variable in memory -> stack
 			local	a
 			arrange a, SYMS.id.=scope
+			check	a
+			jyes	loc
+			arrange a, VOFS.id
+			compute a, a
+			call	const_, a
+			exit
+		   loc: call	lget, FP
+			arrange a, FRMS.id
+			compute a, a
+			check	a
+			jno	done
+			call	const_, a
+			emit	1, 6Ah
+		  done:
+		end calminstruction
+
+		calminstruction ldop t		; load instruction for a value of type t
+			match	=f, t
+			jyes	f
+			match	=d, t
+			jyes	d
+			match	=b, t
+			jyes	b
+			emit	3, 000228h
+			exit
+		     f: emit	3, 00022Ah
+			exit
+		     d: emit	3, 00032Bh
+			exit
+		     b: emit	3, 00002Dh
+		end calminstruction
+
+		calminstruction stop t
+			match	=f, t
+			jyes	f
+			match	=d, t
+			jyes	d
+			match	=b, t
+			jyes	b
+			emit	3, 000236h
+			exit
+		     f: emit	3, 000238h
+			exit
+		     d: emit	3, 000339h
+			exit
+		     b: emit	3, 00003Ah
+		end calminstruction
+
+		calminstruction rd id		; variable -> stack
+			local	a, t
+			call	inmem, id
+			check	NAMED
+			jno	plain
+			call	where, id
+			arrange t, SYMS.id.=type
+			transform t
+			call	ldop, t
+			exit
+		 plain: arrange a, SYMS.id.=scope
 			check	a
 			jyes	loc
 			arrange a, SLOTS.id
@@ -397,8 +482,27 @@ namespace BASIC
 		end calminstruction
 
 		calminstruction wr id
-			local	a
-			arrange a, SYMS.id.=scope
+			local	a, t, k
+			call	inmem, id
+			check	NAMED
+			jno	plain
+			arrange t, SYMS.id.=type
+			transform t
+			compute k, TI
+			match	=f, t
+			jyes	f
+			match	=d, t
+			jyes	d
+			jump	go
+		     f: compute k, TF
+			jump	go
+		     d: compute k, TD
+		    go: call	lset, k
+			call	where, id
+			call	lget, k
+			call	stop, t
+			exit
+		 plain: arrange a, SYMS.id.=scope
 			check	a
 			jyes	loc
 			arrange a, SLOTS.id
@@ -410,7 +514,7 @@ namespace BASIC
 			call	lset, a
 		end calminstruction
 
-		iterate t, i,f,d
+		iterate t, i,f,d,p
 			calminstruction t.load id
 				call	truth
 				call	rd, id
@@ -508,6 +612,73 @@ namespace BASIC
 			call	lget, TI
 			emit	1, 36h
 			call	memarg, id, TWO
+		end calminstruction
+
+		; --- addresses
+
+		calminstruction p.addr id
+			call	truth
+			call	where, id
+		end calminstruction
+
+		calminstruction p.field id
+			local	o
+			arrange o, FLDS.id.=offset
+			compute o, o
+			check	o
+			jno	done
+			call	const_, o
+			emit	1, 6Ah
+		  done:
+		end calminstruction
+
+		calminstruction p.index code
+			local	n
+			call	truth
+			compute BASIC.AV, code
+			call	BASIC.sizeof_
+			compute n, BASIC.TSIZE
+			check	n = 1
+			jyes	one
+			call	scaled, n
+		   one: emit	1, 6Ah
+		end calminstruction
+
+		iterate <t,k>, i,T_I, f,T_F, d,T_D, b,T_B
+			calminstruction t.get
+				call	ldop, k
+			end calminstruction
+			calminstruction t.put
+				call	truth
+				call	stop, k
+			end calminstruction
+		end iterate
+
+		calminstruction s.get
+			call	ldop, T_S
+			call	host, imp.s.dup
+		end calminstruction
+
+		calminstruction s.put
+			call	lset, TI
+			call	ltee, PC
+			call	ldop, T_S
+			call	host, imp.s.drop
+			call	lget, PC
+			call	lget, TI
+			call	stop, T_S
+		end calminstruction
+
+		calminstruction x.check 	; subscript, limit
+			call	truth
+			call	lset, TI
+			call	ltee, PC
+			call	lget, TI
+			emit	1, 4Bh		; i32.gt_u
+			emit	2, 4004h
+			call	error, E_BOUNDS
+			emit	1, 0Bh
+			call	lget, PC
 		end calminstruction
 
 		; --- DATA: entries of 16 bytes, read by the host
@@ -639,6 +810,30 @@ namespace BASIC
 
 		; --- functions
 
+		calminstruction frame id	; offsets of what has to be in memory -> FSIZE
+			local	i, a
+			compute FSIZE, 0
+			compute i, 0
+			check	id
+			jno	done
+		  each: check	i < BASIC.NSYM
+			jno	done
+			arrange a, SYMS.i.=scope
+			check	a = id
+			jno	step
+			call	inmem, i
+			check	NAMED
+			jno	step
+			compute BASIC.VID, i
+			call	BASIC.symsize
+			arrange a, FRMS.i
+			publish a, FSIZE
+			compute FSIZE, (FSIZE + BASIC.TSIZE + 7) and not 7
+		  step: compute i, i+1
+			jump	each
+		  done:
+		end calminstruction
+
 		calminstruction open_fn id	; locals are numbered, SLOTS.i is set
 			local	i, a, t, n, p
 			compute FN, id
@@ -691,12 +886,14 @@ namespace BASIC
 			compute n, n+1
 		 lnext: compute i, i+1
 			jump	local_
-		  laid: compute PC, p+n
+		  laid: call	frame, id
+			compute PC, p+n
 			compute TI, PC+1
 			compute TB, PC+2
 			compute TF, PC+3
 			compute TD, PC+4
-			compute t, n+5
+			compute FP, PC+5
+			compute t, n+6
 			call	u, t		; one declaration per local
 			check	id
 			jno	scratch
@@ -716,8 +913,42 @@ namespace BASIC
 		 dnext: compute i, i+1
 			jump	decl
 		scratch:
-			emit	10, 7C017D017F017F017F01h	; pc, ti, tb: i32, tf: f32, td: f64
+			emit	12, 7F017C017D017F017F017F01h	; pc, ti, tb: i32, tf: f32, td: f64, fp: i32
+			; parameters in memory, locals that need an address, then the GOSUB stack
+			check	FSIZE
+			jno	noframe
 			call	gget, G_SP
+			call	ltee, FP
+			call	const_, FSIZE
+			emit	1, 6Ah
+			call	gset, G_SP
+			call	lget, FP
+			call	const_, ZERO
+			call	const_, FSIZE
+			emit	3, 000BFCh		; memory.fill
+		noframe:
+			compute i, 0
+		pmem:	check	i < BASIC.NSYM & id > 0
+			jno	pdone
+			arrange a, SYMS.i.=scope
+			check	a = id
+			jno	pnext
+			arrange a, SYMS.i.=param
+			check	a
+			jno	pnext
+			call	inmem, i
+			check	NAMED
+			jno	pnext
+			call	where, i
+			arrange a, SLOTS.i
+			compute a, a
+			call	lget, a
+			arrange t, SYMS.i.=type
+			transform t
+			call	stop, t
+		pnext:	compute i, i+1
+			jump	pmem
+		pdone:	call	gget, G_SP
 			call	lset, TB
 			emit	2, 4003h		; loop
 			compute i, NARMS
@@ -765,11 +996,21 @@ namespace BASIC
 			call	goto_arm, ZERO
 		end calminstruction
 
-		calminstruction x.endproc id
-			local	i, a, t, res
+		calminstruction x.epilog id
+			local	a
 			arrange a, =epi#id
 			call	x.label, a
+		end calminstruction
+
+		calminstruction x.endproc id
+			local	i, a, t, res, n
 			call	lget, TB
+			compute n, FSIZE
+			check	n
+			jno	unframed
+			call	const_, n
+			emit	1, 6Bh
+		unframed:
 			call	gset, G_SP
 			arrange a, PROCS.id.=res
 			compute res, a
@@ -783,6 +1024,9 @@ namespace BASIC
 			transform t
 			match	=s, t
 			jno	step
+			arrange t, SYMS.i.=array
+			check	t
+			jyes	step
 			call	rd, i
 			call	host, imp.s.drop
 		  step: compute i, i+1
@@ -851,13 +1095,14 @@ namespace BASIC
 			arrange a, SYMS.i.=scope
 			check	a
 			jyes	snext
-			arrange a, SYMS.i.=array
-			compute n, a
-			check	n
+			call	inmem, i
+			check	NAMED
 			jno	scalar
+			compute BASIC.VID, i
+			call	BASIC.symsize
 			arrange a, VOFS.i
 			publish a, p
-			compute p, (p + n*8 + 7) and not 7
+			compute p, (p + BASIC.TSIZE + 7) and not 7
 			jump	snext
 		scalar: arrange a, SLOTS.i
 			publish a, g
@@ -873,6 +1118,8 @@ namespace BASIC
 
 		calminstruction begin
 			local	i, n, a, t, s
+			compute BASIC.LW, 4
+			call	BASIC.layout_types
 			call	layout
 			emit	4, 6D736100h
 			emit	4, 1
@@ -940,8 +1187,8 @@ namespace BASIC
 			arrange a, SYMS.i.=scope
 			check	a
 			jyes	gnext
-			arrange a, SYMS.i.=array
-			check	a
+			call	inmem, i
+			check	NAMED
 			jyes	gnext
 			arrange a, SYMS.i.=type
 			transform a
