@@ -294,6 +294,20 @@ calminstruction checkname
 	gboops	'gBASIC: "' bappend s bappend '" is a reserved word'
 end calminstruction
 
+; what is declared would never be reached under the name of a CONST, which comes first in
+; every expression. The line is still read, so this is the only message about it.
+calminstruction unlikeconst
+	local	s
+	arrange s, CON.NAME?
+	check	definite s
+	jno	done
+	arrange s, NAME
+	stringify s
+	compute s, 'gBASIC: "' bappend s bappend '" is the name of a CONST'
+	err	s
+  done:
+end calminstruction
+
 ; type implied by the spelling of NAME -> VT
 calminstruction nametype
 	local	s, c
@@ -447,6 +461,7 @@ calminstruction getvar			; as above, but declare when missing
 	check	FOUND
 	jyes	done
 	call	checkname
+	call	unlikeconst
 	call	nametype
 	call	newsym
   done:
@@ -2392,6 +2407,15 @@ calminstruction stmt.CONST?
 	arrange a, CON.NAME?
 	check	definite a
 	jyes	dup
+	arrange a, VAR.SCOPE.NAME?
+	check	definite a
+	jyes	used
+	arrange a, VAR.0.NAME?
+	check	definite a
+	jyes	used
+	arrange a, FWD.NAME?.=id
+	check	definite a
+	jyes	used
 	call	next
 	call	need_eq
 	take	NMSTK, NAME
@@ -2411,6 +2435,7 @@ calminstruction stmt.CONST?
 	jump	again
     no: gboops	'gBASIC: name expected after CONST'
    dup: gboops	'gBASIC: CONST is already defined'
+  used: gboops	'gBASIC: CONST has the name of a variable or procedure'
 notconst:
 	gboops	'gBASIC: CONST needs a constant expression'
   done:
@@ -2554,6 +2579,7 @@ calminstruction stmt.DIM?
 	jno	no
 	arrange NAME, TOK
 	call	checkname
+	call	unlikeconst
 	arrange a, VAR.SCOPE.NAME?
 	check	definite a
 	jyes	dup
@@ -3390,6 +3416,7 @@ calminstruction procedure
 	arrange NAME, TOK
 	arrange pname, TOK
 	call	checkname
+	call	unlikeconst
 	call	nametype
 	arrange rt, VT
 	compute NPROC, NPROC+1
@@ -3416,6 +3443,7 @@ pname_: check	KIND = K_ID
 	jno	no
 	arrange NAME, TOK
 	call	checkname
+	call	unlikeconst
 	call	nametype
 	call	next
 	match	(, TOK

@@ -201,6 +201,9 @@ vec4 shade(Prim s, vec2 frag)
 		const stack = [];
 
 		const need = () => { if (!gl) illegal(); };
+		// the browser may take the context away (the driver was reset, the memory is full, the tab
+		// slept). WebGL then goes on doing nothing, and all images are gone: that has to be said.
+		const alive = () => { if (gl.isContextLost()) fail("WebGL: the browser has lost the graphics context"); };
 		const picture = n => { need(); if (n < 1 || n >= images.length) illegal(); return images[n]; };
 
 		const newImage = (width, height, data) => {
@@ -213,6 +216,7 @@ vec4 shade(Prim s, vec2 frag)
 			if (data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.FLOAT, data);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
 			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+			alive();
 			return { texture, fbo, w: width, h: height };
 		};
 
@@ -226,6 +230,7 @@ vec4 shade(Prim s, vec2 frag)
 
 		const flush = () => {
 			if (!count) return;
+			alive();
 			gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
 			gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Uint8Array(bytes, 0, count * SIZE));
 			gl.activeTexture(gl.TEXTURE0);
@@ -283,12 +288,14 @@ vec4 shade(Prim s, vec2 frag)
 			if (text && canvas.ownerDocument) canvas.ownerDocument.title = text;
 			gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, preserveDrawingBuffer: true });
 			if (!gl) fail("WebGL 2 is not available");
+			alive();
 			if (!gl.getExtension("EXT_color_buffer_float")) fail("WebGL: floating point images are not available");
 			program = gl.createProgram();
 			for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
 				const s = gl.createShader(type);
 				gl.shaderSource(s, source);
 				gl.compileShader(s);
+				alive();
 				if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) fail("WebGL: " + gl.getShaderInfoLog(s));
 				gl.attachShader(program, s);
 			}
@@ -341,6 +348,7 @@ vec4 shade(Prim s, vec2 frag)
 			S = keep;
 			flush();
 			await new Promise(done => requestAnimationFrame(done));
+			alive();
 		};
 
 		const point = (x, y) => {
@@ -353,6 +361,7 @@ vec4 shade(Prim s, vec2 frag)
 				pixelsOf = S.target;
 				gl.bindFramebuffer(gl.FRAMEBUFFER, from.fbo);
 				gl.readPixels(0, 0, from.w, from.h, gl.RGBA, gl.FLOAT, pixels);
+				alive();
 			}
 			const i = (y * from.w + x) * 4, a = S.target ? pixels[i + 3] : 1, k = a > 0 && a < 1 ? 1 / a : 1;
 			const byte = v => Math.round(255 * encoded(Math.min(Math.max(v * k, 0), 1)));
@@ -409,6 +418,7 @@ vec4 shade(Prim s, vec2 frag)
 			gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
 			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
 			gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+			alive();
 			gl.deleteFramebuffer(fbo);
 			gl.deleteTexture(t);
 			const data = new Float32Array(raw.length), lut = Array.from({ length: 256 }, (_, i) => linear(i / 255));

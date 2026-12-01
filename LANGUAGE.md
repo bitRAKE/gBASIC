@@ -115,6 +115,8 @@ SUB count(BYREF n%) : n% = n% + 1 : END SUB
 sort a() : move all(3), 1, 0 : count all(3).colour%
 ```
 
+The name of a `CONST` is taken everywhere: no variable, parameter, array or procedure can be declared with it afterwards.
+
 A `BYREF` argument has exactly the type of the parameter. An expression can be given too, a bracketed variable (`count (n%)+0`, `f((x))`) is one: the procedure then
 gets a temporary variable. `UBOUND(a [, dimension])` is the highest subscript, `LBOUND` is 0.
 

@@ -1,4 +1,5 @@
 # wasmrun.py browser module input -- run a gBASIC module in a headless Chromium browser
+#	LOSE=n takes the WebGL context away at the n-th call of some kind, see gfx/lost.py; 0 counts them
 #	the page is served locally and posts the output back, so it runs in real time:
 #	FLIP waits for animation frames
 import http.server, os, queue, subprocess, sys, tempfile, threading
@@ -9,16 +10,24 @@ lines = "" if inp in ("/dev/null", "nul") else open(inp, encoding="utf-8").read(
 page = """<!doctype html><meta charset=utf-8><canvas id=c></canvas>
 <script src=gbasic.js></script><script src=gfx.js></script><script>
 (async () => {
-	const t = [], lines = %s;
-	let rc;
+	const t = [], lines = %s, lose = %s;
+	let rc, calls = 0;
+	if (lose >= 0) for (const f of ["drawArraysInstanced", "readPixels", "texStorage2D", "texImage2D"]) {
+		const was = WebGL2RenderingContext.prototype[f];
+		WebGL2RenderingContext.prototype[f] = function (...a) {
+			if (++calls === lose) this.getExtension("WEBGL_lose_context").loseContext();
+			return was.apply(this, a);
+		};
+	}
 	try {
 		rc = await runBasic(await (await fetch("module")).arrayBuffer(),
 			{ write: s => t.push(s), readLine: () => lines.length ? lines.shift() : null,
 			  addons: [gfxWebGL(document.getElementById("c"))] });
 	} catch (e) { t.push("HOST ERROR " + (e.stack || e)); rc = 99; }
+	if (lose >= 0) t.push("\\ncalls " + calls);
 	await fetch("done?" + rc, { method: "POST", body: t.join("") });
 })();
-</script>""" % repr(lines.splitlines())
+</script>""" % (repr(lines.splitlines()), int(os.environ.get("LOSE", -1)))
 files = {"/": ("text/html", page.encode()),
          "/gbasic.js": ("text/javascript", open(os.path.join(root, "basic", "gbasic.js"), "rb").read()),
          "/gfx.js": ("text/javascript", open(os.path.join(root, "basic", "gfx", "gfx.js"), "rb").read()),

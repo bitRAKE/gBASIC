@@ -1,0 +1,88 @@
+; wrong.sh takes this apart: programs that must not assemble, and what has to be said about
+; them; "fine" ones have to assemble.
+=== "length" is the name of a CONST
+CONST LENGTH = 5
+SUB s(length) : PRINT length : END SUB
+s 1
+=== "n%" is the name of a CONST
+CONST n% = 5
+SUB s(a, BYREF n%) : n% = 1 : END SUB
+=== "v" is the name of a CONST
+CONST V = 5
+SUB s(v()) : PRINT UBOUND(v) : END SUB
+=== "r" is the name of a CONST
+TYPE t
+	x
+END TYPE
+CONST R = 1
+SUB s(r AS t) : r.x = 1 : END SUB
+=== "n" is the name of a CONST
+CONST N = 5
+DIM n
+=== "n" is the name of a CONST
+CONST N = 5
+DIM n(3)
+=== "n" is the name of a CONST
+CONST N = 5
+DIM SHARED a, n
+=== "n" is the name of a CONST
+CONST N = 5
+SUB s
+	DIM n(3)
+END SUB
+=== "n" is the name of a CONST
+CONST N = 5
+SUB s
+	SHARED n
+	PRINT n
+END SUB
+=== "n" is the name of a CONST
+CONST N = 5
+SUB n : PRINT 1 : END SUB
+=== "n" is the name of a CONST
+CONST N = 5
+FUNCTION n : RETURN 1 : END FUNCTION
+=== CONST has the name of a variable or procedure
+n = 1
+CONST N = 5
+=== CONST has the name of a variable or procedure
+DIM n(3)
+CONST N = 5
+=== CONST has the name of a variable or procedure
+SUB s(n)
+	CONST N = 5
+END SUB
+=== CONST has the name of a variable or procedure
+FUNCTION n : RETURN 1 : END FUNCTION
+CONST N = 5
+=== CONST has the name of a variable or procedure
+n = 1
+SUB s
+	CONST N = 5
+END SUB
+=== a CONST cannot be changed
+CONST N = 5
+n = 1
+=== a CONST cannot be changed
+CONST N = 5
+FOR n = 1 TO 2 : NEXT
+=== CONST is already defined
+CONST N = 5
+CONST n = 6
+=== fine
+; names with another suffix are other names, and so are those of fields and labels
+CONST N = 5
+TYPE t
+	n, x
+END TYPE
+DIM a AS t, n%, n$
+SUB s(n%) : PRINT n%, N : END SUB
+a.n = N : n% = N
+s n%
+GOTO n
+n: PRINT a.n
+=== fine
+; a local name that was gone before the CONST came
+SUB s(n) : PRINT n : END SUB
+CONST N = 5
+s N

@@ -186,9 +186,10 @@ back-ends share; its header lists the routines a back-end provides.
 `tests/gfx/pixels.py` draws random scenes of everything above with every back-end and compares each pixel with a software renderer of its own.
 The debug layers are on, any message is a failure, and mistakes are planted first to see that the layers report them.
 `tests/gfx/hdr.py` moves a window over all monitors and measures, by Desktop Duplication in FP16, the light that arrives there.
+`tests/gfx/lost.py` takes the WebGL context away at every place a program can be in and expects that error.
 `tests/gfx/window.ps1` resizes, minimizes, maximizes and closes the window of a running program.
 
 ## Limits
 
 x64 and wasm only. fasm2 is required for the native back-ends. No 3D yet. At most 1021 images. WebGL needs
-`EXT_color_buffer_float` and, for `FLIP`, `IMAGE("...")` and `LOADIMAGE`, Chrome or Edge 137 or later.
+`EXT_color_buffer_float`; a context that the browser takes away is a runtime error. It needs, for `FLIP`, `IMAGE("...")` and `LOADIMAGE`, Chrome or Edge 137 or later.
