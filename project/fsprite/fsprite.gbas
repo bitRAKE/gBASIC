@@ -1,0 +1,34 @@
+; fsprite.gbas -- Forest Sprite, the program to play: vulkan, opengl, dx12, webgl
+;	make.cmd builds all of them
+OPTION GUI
+INCLUDE 'world.gbas'
+INCLUDE 'picture.gbas'
+
+SCREEN SCRW, SCRH, "Forest Sprite"
+CALL begin_world : CALL begin_picture : CALL begin_visit
+mode% = 0				; 0 title, 1 played, 2 the visitor plays
+idle = TIMER : then_ = TIMER
+DO
+	now = TIMER : clock = now
+	k% = 0
+	IF KEY(37) OR KEY(65) THEN k% = k% OR K_LEFT
+	IF KEY(39) OR KEY(68) THEN k% = k% OR K_RIGHT
+	IF KEY(38) OR KEY(87) THEN k% = k% OR K_UP
+	IF KEY(40) OR KEY(83) THEN k% = k% OR K_DOWN
+	IF KEY(32) OR KEY(38) OR KEY(87) THEN k% = k% OR K_JUMP
+	IF KEY(16) THEN k% = k% OR K_RUN
+	IF KEY(88) THEN k% = k% OR K_CAST
+	IF KEY(67) THEN k% = k% OR K_ROLL
+	IF k% THEN idle = now : IF mode% <> 1 THEN mode% = 1
+	IF mode% = 0 AND now - idle > 8 THEN mode% = 2
+	; the world goes on by ticks of 1/60 second, however fast the display is
+	late = late + least(now - then_, 0.1) : then_ = now
+	WHILE late >= 1 / 60
+		late = late - 1 / 60
+		IF mode% = 2 THEN tick visitor() ELSE tick k%
+	WEND
+	draw_world late * 60
+	IF mode% = 0 THEN CALL title
+	IF KEY(112) THEN COLOR 0, 0, 0 : FONT 0, 16 : TEXT 12, 10, GPU$ + ", headroom " + STR$(HEADROOM)
+	FLIP
+LOOP UNTIL CLOSED OR KEY(27)

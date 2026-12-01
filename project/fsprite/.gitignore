@@ -1,0 +1,8 @@
+# made by make.cmd and vet.py
+*.exe
+*.wasm
+*.ir
+/*.html
+/states.c
+/vet/
+__pycache__/

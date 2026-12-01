@@ -1,0 +1,10 @@
+; poses.gbas -- every movement of the sprite, side by side and moving; space stops the time
+OPTION GUI
+INCLUDE 'world.gbas'
+INCLUDE 'picture.gbas'
+SCREEN SCRW, SCRH, "Forest Sprite, poses"
+CALL begin_world : CALL begin_picture
+DO
+	now = TIMER : IF KEY(32) = 0 THEN clock = clock + now - before
+	before = now : CALL poses : FLIP
+LOOP UNTIL CLOSED OR KEY(27)

@@ -1,0 +1,325 @@
+; world.gbas -- the forest and who lives in it: everything but pictures
+;	No drawing and no transcendental functions in here, and one random number generator of its own:
+;	the same keys give the same world, to the last bit, on every target. states.gbas checks that.
+
+CONST SCRW = 1280, SCRH = 720, WATER = 636
+CONST LENGTH = 7680, GRID = 160, GRIDS = 48
+CONST TREES = 71, LEDGES = 18, TRUNKS = 3, ORBS = 6, BLOOMS = 63, GLOBS = 7, SPLATS = 63, MOTES = 127
+
+; what the sprite does
+CONST S_STAND = 0, S_AIR = 1, S_FLIP = 2, S_ROLL = 3, S_SLIDE = 4, S_CRAWL = 5, S_CLIMB = 6, S_CAST = 7, S_LAND = 8, S_JOY = 9
+; keys, added up
+CONST K_LEFT = 1, K_RIGHT = 2, K_UP = 4, K_DOWN = 8, K_JUMP = 16, K_RUN = 32, K_CAST = 64, K_ROLL = 128
+
+TYPE sprite
+	x, y, vx, vy				; where its feet are, and the speed, in pixels per tick
+	ox, oy					; a tick ago
+	facing%, does%, since%			; 1 right, -1 left; S_...; ticks since it does that
+	jumps%, gait, trunk%, wet%		; gait: steps that were made, with fraction
+	hit, threw%				; how fast it touched the ground; when it threw paint
+END TYPE
+TYPE place					; a ledge, a trunk that can be climbed, something to collect
+	x, y, w, got%
+END TYPE
+TYPE tree
+	x, size, hue%, seed%, depth, awake	; depth: 1 in the plane of the sprite, less behind
+END TYPE
+TYPE ring					; colour that spreads
+	x, y, r, goal
+END TYPE
+TYPE glob					; paint that was thrown
+	x, y, vx, vy, hue%, live%
+END TYPE
+TYPE mote					; a drop in the air
+	x, y, vx, vy, size, age%, life%, hue%
+END TYPE
+
+DIM SHARED hero AS sprite
+DIM SHARED ticks%, seed%, collected%, hue%, lastkeys%, blooms_made%, splats_made%, motes_made%, finale%
+DIM height(GRIDS), ledge(LEDGES) AS place, trunk(TRUNKS) AS place, orb(ORBS) AS place, woods(TREES) AS tree
+DIM bloom(BLOOMS) AS ring, thrown(GLOBS) AS glob, splat(SPLATS) AS glob, air(MOTES) AS mote
+DIM zone%(6)
+
+; 0 <= chance < 1, from a linear congruential generator
+FUNCTION chance
+	SHARED seed%
+	seed% = seed% * 1103515245 + 12345
+	chance = ((seed% \ 65536) AND 32767) / 32768
+END FUNCTION
+
+FUNCTION between(a, b) : between = a + (b - a) * chance() : END FUNCTION
+FUNCTION least(a, b)
+	IF a < b THEN least = a ELSE least = b
+END FUNCTION
+FUNCTION most(a, b)
+	IF a > b THEN most = a ELSE most = b
+END FUNCTION
+FUNCTION limit(v, lo, hi) : limit = most(lo, least(v, hi)) : END FUNCTION
+
+; the surface of the ground
+FUNCTION ground(x)
+	p = limit(x, 0, LENGTH - 1) / GRID
+	i% = INT(p) : t = p - i%
+	ground = height(i%) + (height(i% + 1) - height(i%)) * t * t * (3 - 2 * t)
+END FUNCTION
+
+; what carries somebody at x who was not below y: the ground or a ledge
+FUNCTION floor_below(x, y)
+	f = ground(x)
+	FOR i% = 0 TO LEDGES
+		IF x > ledge(i%).x - 8 AND x < ledge(i%).x + ledge(i%).w + 8 AND ledge(i%).y >= y - 1 AND ledge(i%).y < f THEN f = ledge(i%).y
+	NEXT
+	floor_below = f
+END FUNCTION
+
+SUB spread(x, y, goal)
+	SHARED blooms_made%
+	i% = blooms_made% MOD (BLOOMS + 1) : blooms_made% = blooms_made% + 1
+	bloom(i%).x = x : bloom(i%).y = y : bloom(i%).r = 10 : bloom(i%).goal = goal
+END SUB
+
+SUB drops(n%, x, y, vx, vy, wild, what%)
+	SHARED motes_made%
+	FOR k% = 1 TO n%
+		i% = motes_made% MOD (MOTES + 1) : motes_made% = motes_made% + 1
+		air(i%).x = x + between(-6, 6) : air(i%).y = y + between(-6, 6)
+		air(i%).vx = vx + between(-wild, wild) : air(i%).vy = vy + between(-wild, wild)
+		air(i%).size = between(1.2, 4.5) : air(i%).age% = 0 : air(i%).life% = 24 + INT(chance() * 34) : air(i%).hue% = what%
+	NEXT
+END SUB
+
+SUB starts(what%)
+	SHARED hero
+	hero.does% = what% : hero.since% = 0
+END SUB
+
+SUB throw
+	SHARED hero, hue%, ticks%
+	FOR i% = 0 TO GLOBS
+		IF thrown(i%).live% = 0 THEN
+			thrown(i%).x = hero.x + 58 * hero.facing% : thrown(i%).y = hero.y - 118
+			thrown(i%).vx = 8.5 * hero.facing% + hero.vx * 0.6 : thrown(i%).vy = -5.5 : thrown(i%).hue% = hue% : thrown(i%).live% = 1
+			hero.threw% = ticks%
+			drops 8, thrown(i%).x, thrown(i%).y, thrown(i%).vx * 0.2, -1, 2, hue%
+			EXIT FOR
+		END IF
+	NEXT
+END SUB
+
+SUB leap(speed)
+	SHARED hero, hue%
+	hero.vy = -speed : hero.jumps% = hero.jumps% + 1
+	IF hero.jumps% > 1 THEN starts S_FLIP ELSE starts S_AIR
+	drops 7, hero.x, hero.y - 4, -hero.vx * 0.3, -1, 1.6, hue%
+END SUB
+
+; one tick of the sprite, 1/60 second
+SUB move_hero(k%)
+	SHARED hero, lastkeys%, hue%
+	fresh% = k% AND NOT lastkeys% : lastkeys% = k%
+	dir% = 0 : IF k% AND K_RIGHT THEN dir% = 1
+	IF k% AND K_LEFT THEN dir% = dir% - 1
+	hero.ox = hero.x : hero.oy = hero.y : hero.since% = hero.since% + 1
+	top = 3.0 : IF k% AND K_RUN THEN top = 6.6
+	hero.wet% = hero.y > WATER + 4 : IF hero.wet% THEN top = top * 0.55
+
+	SELECT CASE hero.does%
+	CASE S_STAND
+		hero.vx = hero.vx + limit(dir% * top - hero.vx, -0.42, 0.42)
+		IF dir% THEN hero.facing% = dir%
+		IF fresh% AND K_JUMP THEN
+			leap 12.6
+		ELSEIF fresh% AND K_CAST THEN
+			starts S_CAST
+		ELSEIF fresh% AND K_ROLL THEN
+			hero.vx = 7.4 * hero.facing% : starts S_ROLL
+		ELSEIF (k% AND K_DOWN) AND ABS(hero.vx) > 5 THEN
+			hero.vx = hero.vx * 1.15 : starts S_SLIDE
+		ELSEIF k% AND K_DOWN THEN
+			starts S_CRAWL
+		END IF
+	CASE S_CRAWL
+		hero.vx = hero.vx + limit(dir% * 1.3 - hero.vx, -0.3, 0.3)
+		IF dir% THEN hero.facing% = dir%
+		IF (k% AND K_DOWN) = 0 THEN starts S_STAND
+		IF fresh% AND K_JUMP THEN leap 12.6
+	CASE S_SLIDE
+		hero.vx = hero.vx * 0.975
+		IF hero.since% MOD 4 = 0 THEN drops 1, hero.x - 40 * hero.facing%, hero.y - 4, -1 * hero.facing%, -1, 1.2, hue%
+		IF hero.since% > 44 OR ABS(hero.vx) < 1 THEN starts S_STAND
+		IF fresh% AND K_JUMP THEN leap 13.2
+	CASE S_ROLL
+		IF hero.since% > 34 THEN starts S_STAND
+		IF fresh% AND K_JUMP THEN leap 12.6
+	CASE S_CAST
+		hero.vx = hero.vx * 0.82
+		IF hero.since% = 12 THEN throw
+		IF hero.since% > 26 THEN starts S_STAND
+	CASE S_LAND
+		hero.vx = hero.vx * 0.86
+		IF hero.since% > 9 OR dir% THEN starts S_STAND
+		IF fresh% AND K_JUMP THEN leap 12.6
+	CASE S_JOY
+		hero.vx = hero.vx * 0.8
+		IF hero.since% > 90 AND k% <> 0 THEN starts S_STAND
+	CASE S_AIR, S_FLIP
+		hero.vx = hero.vx + limit(dir% * most(top, ABS(hero.vx)) - hero.vx, -0.26, 0.26)
+		IF dir% THEN hero.facing% = dir%
+		IF (fresh% AND K_JUMP) AND hero.jumps% < 2 THEN leap 11.4
+		IF (fresh% AND K_CAST) THEN throw
+		IF hero.vy < -5 AND (k% AND K_JUMP) = 0 THEN hero.vy = hero.vy + 0.5
+	CASE S_CLIMB
+		hero.vx = 0 : hero.vy = 0 : hero.x = trunk(hero.trunk%).x
+		IF k% AND K_UP THEN hero.y = hero.y - 2.4 : hero.gait = hero.gait + 0.07
+		IF k% AND K_DOWN THEN hero.y = hero.y + 2.8 : hero.gait = hero.gait - 0.07
+		IF hero.y < trunk(hero.trunk%).y + 96 THEN
+			hero.jumps% = 0 : hero.vy = -14.5 : starts S_AIR
+		ELSEIF fresh% AND K_JUMP THEN
+			hero.jumps% = 0 : IF dir% THEN hero.facing% = dir%
+			hero.vx = 5 * hero.facing% : leap 9
+		ELSEIF hero.y > ground(hero.x) THEN
+			starts S_STAND
+		END IF
+	END SELECT
+
+	IF hero.does% <> S_CLIMB THEN
+		; a trunk within reach is taken hold of
+		IF (k% AND K_UP) AND hero.since% > 10 AND hero.does% < S_ROLL THEN
+			FOR i% = 0 TO TRUNKS
+				IF ABS(trunk(i%).x - hero.x) < 24 AND hero.y > trunk(i%).y + 110 THEN hero.trunk% = i% : hero.y = hero.y - 4 : hero.facing% = 1 : starts S_CLIMB
+			NEXT
+		END IF
+	END IF
+	IF hero.does% <> S_CLIMB THEN
+		hero.x = limit(hero.x + hero.vx, 60, LENGTH - 60)
+		below = floor_below(hero.x, hero.oy - 14)
+		IF hero.does% = S_AIR OR hero.does% = S_FLIP THEN
+			hero.vy = least(hero.vy + 0.56, 15) : hero.y = hero.y + hero.vy
+			below = floor_below(hero.x, hero.oy)
+			IF hero.vy > 0 AND hero.y >= below THEN
+				hero.y = below : hero.hit = hero.vy : hero.vy = 0 : hero.jumps% = 0
+				IF hero.hit > 8 THEN starts S_LAND ELSE starts S_STAND
+				drops INT(hero.hit), hero.x, hero.y - 3, hero.vx * 0.3, -1.5, 1.8, hue%
+			END IF
+		ELSEIF below > hero.y + 16 THEN
+			hero.jumps% = 1 : hero.vy = 0 : starts S_AIR
+		ELSE
+			hero.y = below
+		END IF
+		hero.gait = hero.gait + ABS(hero.vx) / stride_of(ABS(hero.vx))
+	END IF
+END SUB
+
+; how long one step is, at that speed
+FUNCTION stride_of(v) : stride_of = 40 + 62 * limit((v - 3) / 3.6, 0, 1) : END FUNCTION
+
+SUB tick(k%)
+	SHARED ticks%, hero, collected%, hue%, splats_made%, finale%
+	ticks% = ticks% + 1
+	move_hero k%
+	; what is touched is collected, and its colour spreads
+	FOR i% = 0 TO ORBS
+		IF orb(i%).got% = 0 AND ABS(orb(i%).x - hero.x) < 52 AND hero.y - 190 < orb(i%).y AND hero.y + 40 > orb(i%).y THEN
+			orb(i%).got% = ticks% : hue% = i% : collected% = collected% + 1
+			spread orb(i%).x, orb(i%).y, 760 : drops 36, orb(i%).x, orb(i%).y, 0, -1, 5, i%
+			IF collected% = ORBS + 1 THEN
+				finale% = ticks% : IF hero.does% <> S_CLIMB THEN starts S_JOY
+				FOR j% = 0 TO 12 : spread j% * 640, 480, 900 : NEXT
+			END IF
+		END IF
+	NEXT
+	FOR i% = 0 TO BLOOMS
+		IF bloom(i%).goal > 0 THEN bloom(i%).r = bloom(i%).r + (bloom(i%).goal - bloom(i%).r) * 0.018
+	NEXT
+	FOR i% = 0 TO GLOBS
+		IF thrown(i%).live% THEN
+			thrown(i%).vy = thrown(i%).vy + 0.32 : y = thrown(i%).y
+			thrown(i%).x = thrown(i%).x + thrown(i%).vx : thrown(i%).y = y + thrown(i%).vy
+			IF ticks% MOD 2 = 0 THEN drops 1, thrown(i%).x, thrown(i%).y, thrown(i%).vx * 0.3, 0, 0.7, thrown(i%).hue%
+			IF thrown(i%).vy > 0 AND thrown(i%).y >= floor_below(limit(thrown(i%).x, 0, LENGTH), y) THEN
+				thrown(i%).live% = 0 : j% = splats_made% MOD (SPLATS + 1) : splats_made% = splats_made% + 1
+				splat(j%) = thrown(i%) : splat(j%).y = floor_below(limit(thrown(i%).x, 0, LENGTH), y)
+				spread thrown(i%).x, splat(j%).y - 60, 210 : drops 22, thrown(i%).x, splat(j%).y - 4, thrown(i%).vx * 0.15, -3, 3.4, thrown(i%).hue%
+			END IF
+		END IF
+	NEXT
+	FOR i% = 0 TO MOTES
+		IF air(i%).age% < air(i%).life% THEN
+			air(i%).age% = air(i%).age% + 1 : air(i%).vy = air(i%).vy + 0.13
+			air(i%).x = air(i%).x + air(i%).vx : air(i%).y = air(i%).y + air(i%).vy
+		END IF
+	NEXT
+	; a tree that colour has reached wakes up
+	FOR i% = 0 TO TREES
+		IF woods(i%).awake > 0 THEN
+			woods(i%).awake = least(woods(i%).awake + 0.011, 1)
+		ELSEIF (ticks% + i%) MOD 8 = 0 THEN
+			FOR j% = 0 TO BLOOMS
+				IF bloom(j%).goal > 0 AND ABS(bloom(j%).x - woods(i%).x) < bloom(j%).r * 0.8 THEN woods(i%).awake = 0.01 : EXIT FOR
+			NEXT
+		END IF
+	NEXT
+	IF finale% THEN
+		IF (ticks% - finale%) MOD 14 = 0 THEN drops 9, hero.x + between(-500, 500), between(120, 420), 0, -1, 3.2, INT(chance() * 7)
+	END IF
+END SUB
+
+SUB begin_world
+	SHARED hero, seed%, ticks%, hue%
+	seed% = 20260 : ticks% = 0 : hue% = 1
+	RESTORE terrain
+	FOR i% = 0 TO GRIDS : READ height(i%) : NEXT
+	FOR i% = 0 TO LEDGES : READ ledge(i%).x, ledge(i%).y, ledge(i%).w : NEXT
+	FOR i% = 0 TO TRUNKS : READ trunk(i%).x, h : trunk(i%).y = ground(trunk(i%).x) - h : trunk(i%).w = h : NEXT
+	FOR i% = 0 TO ORBS : READ orb(i%).x, h : orb(i%).y = ground(orb(i%).x) - h : NEXT
+	; the woods: every colour has a part of the forest, the parts overlap
+	FOR i% = 0 TO TREES
+		woods(i%).x = (i% + 0.15 + 0.7 * chance()) * (LENGTH + 300) / (TREES + 1) - 100
+		woods(i%).hue% = INT(limit(woods(i%).x / LENGTH * 7 + between(-0.6, 0.6), 0, 6.99))
+		woods(i%).size = between(0.72, 1.25) : woods(i%).seed% = INT(chance() * 30000) + 1
+		woods(i%).depth = 1 : IF i% MOD 2 THEN woods(i%).depth = 0.72
+	NEXT
+	hero.x = 220 : hero.y = ground(220) : hero.ox = hero.x : hero.oy = hero.y : hero.facing% = 1 : hero.does% = S_STAND
+	EXIT SUB
+terrain:
+	DATA 562, 560, 556, 548, 530, 520, 530, 560, 586, 596, 588, 560, 526, 500, 490, 496
+	DATA 530, 566, 596, 656, 658, 600, 560, 540, 540, 522, 496, 480, 478, 500, 540, 576
+	DATA 596, 588, 560, 530, 512, 512, 530, 560, 590, 656, 660, 604, 570, 552, 544, 544, 544
+	; ledges: x, y, width
+	DATA 1120, 452, 170, 1370, 372, 180, 1640, 320, 150, 2040, 190, 230, 2500, 470, 150, 2760, 452, 130, 2990, 520, 110, 3190, 500, 110
+	DATA 3480, 420, 170, 3740, 350, 190, 4010, 300, 150, 4380, 196, 220, 4900, 470, 160, 5150, 420, 150, 5400, 350, 170
+	DATA 6020, 214, 230, 6420, 520, 110, 6640, 490, 120, 6900, 420, 170
+	; trunks that can be climbed: x, height
+	DATA 2060, 320, 4400, 340, 6040, 330, 7300, 300
+	; what is collected: x, above the ground
+	DATA 760, 92, 1700, 330, 2210, 372, 3280, 190, 4080, 270, 6190, 408, 7130, 110
+END SUB
+
+; a visitor who plays by itself: where it is, what is pressed there and for how long
+CONST CUES = 30
+DIM cue_x(CUES), cue_keys%(CUES), cue_ticks%(CUES)
+DIM SHARED cue%, cue_left%
+
+SUB begin_visit
+	SHARED cue%, cue_left%
+	RESTORE visit : cue% = 0 : cue_left% = 0
+	FOR i% = 0 TO CUES : READ cue_x(i%), cue_keys%(i%), cue_ticks%(i%) : NEXT
+	EXIT SUB
+visit:	; x, keys, ticks: at x the keys are held for that long, otherwise it walks on
+	DATA 260, 2, 60,  420, 34, 60,  700, 50, 26,  980, 66, 1,  1060, 18, 20,  1110, 18, 20,  1285, 18, 22,  1530, 18, 20
+	DATA 1590, 18, 20,  1680, 18, 20,  1990, 6, 230,  2340, 130, 2,  2600, 66, 1,  2610, 34, 50,  2740, 42, 30,  3000, 10, 40
+	DATA 3230, 18, 20,  3400, 18, 18,  3440, 18, 22,  3630, 18, 22,  3900, 18, 22,  4330, 6, 240,  4500, 66, 1,  4850, 18, 22
+	DATA 5030, 18, 22,  5280, 18, 22,  5700, 34, 30,  5990, 6, 240,  6390, 18, 22,  6860, 18, 18,  6890, 18, 18
+END SUB
+
+FUNCTION visitor AS INTEGER
+	SHARED hero, cue%, cue_left%, collected%
+	k% = K_RIGHT
+	IF cue_left% > 0 THEN
+		k% = cue_keys%(cue% - 1) : cue_left% = cue_left% - 1
+	ELSEIF cue% <= CUES THEN
+		IF hero.x >= cue_x(cue%) THEN cue_left% = cue_ticks%(cue%) : cue% = cue% + 1
+	END IF
+	IF hero.x > LENGTH - 400 THEN k% = 0
+	visitor = k%
+END FUNCTION

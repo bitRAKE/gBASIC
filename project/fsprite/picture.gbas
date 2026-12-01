@@ -1,0 +1,501 @@
+; picture.gbas -- what the world looks like
+;	Two pictures of the forest are drawn, one in pencil and one in paint. The painted one is cut out along
+;	the colour that has spread so far and laid over the other. Then come the sprite and the light,
+;	the reflection in the water, and over everything the structure of the canvas.
+
+CONST FRAMES = 127, CLIPS = 14, PI = 3.1415927, TALL = 1.15
+CONST C_IDLE = 0, C_WALK = 1, C_RUN = 2, C_CROUCH = 3, C_RISE = 4, C_AIR = 5, C_LAND = 6, C_CAST = 7, C_FLOAT = 8
+CONST C_JOY = 9, C_CRAWL = 10, C_SLIDE = 11, C_ROLL = 12, C_FLIP = 13, C_CLIMB = 14
+
+TYPE piece
+	x, y, w, h, ax, ay			; where it is in the atlas, and the point that is put in place
+END TYPE
+DIM frame(FRAMES) AS piece, clip_first%(CLIPS), clip_count%(CLIPS)
+DIM red(6), green(6), blue(6), dab%(6, 2)
+
+DIM SHARED atlas%, legs%, paint%, far%, farink%, soil%, bark%, canvas%, brush%, portrait%
+DIM SHARED pencil%, painted%, hidden%, scene%, floor%, light%
+DIM SHARED camera, clock, painted_splats%, pen%
+
+SUB begin_picture
+	SHARED atlas%, legs%, paint%, far%, farink%, soil%, bark%, canvas%, brush%, portrait%
+	SHARED pencil%, painted%, hidden%, scene%, floor%, light%
+	atlas% = IMAGE("art/sprite.png") : legs% = IMAGE("art/legs.png") : paint% = IMAGE("art/paint.png")
+	far% = IMAGE("art/far.png") : farink% = IMAGE("art/farink.png") : soil% = IMAGE("art/ground.png")
+	bark% = IMAGE("art/bark.png") : canvas% = IMAGE("art/paper.png") : brush% = IMAGE("art/brush.png")
+	portrait% = IMAGE("art/portrait.png")
+	pencil% = IMAGE(SCRW, SCRH) : painted% = IMAGE(SCRW, SCRH) : hidden% = IMAGE(SCRW, SCRH)
+	scene% = IMAGE(SCRW, SCRH) : floor% = IMAGE(LENGTH / 2, 220) : light% = IMAGE(128, 128)
+	RESTORE frames_at : FOR i% = 0 TO FRAMES : READ frame(i%).x, frame(i%).y, frame(i%).w, frame(i%).h, frame(i%).ax, frame(i%).ay : NEXT
+	RESTORE clips_at : FOR i% = 0 TO CLIPS : READ clip_first%(i%), clip_count%(i%) : NEXT
+	RESTORE colours
+	FOR i% = 0 TO 6 : READ red(i%), green(i%), blue(i%), dab%(i%, 0), dab%(i%, 1), dab%(i%, 2) : NEXT
+	; a soft light, brighter than white in the middle
+	TARGET light% : CLEAR : BLEND ADD
+	FOR i% = 1 TO 21 : COLOR 1, 1, 1, 0.012 + i% * 0.0028 : DISC 63.5, 63.5, 63 - i% * 2.9 : NEXT
+	BLEND ALPHA : TARGET : COLOR 1, 1, 1
+	EXIT SUB
+colours:	; red, green, blue, three dabs of paint
+	DATA 0.91, 0.47, 0.46, 5, 4, 1,  0.91, 0.42, 0.13, 3, 2, 1,  0.94, 0.70, 0.16, 0, 1, 2,  0.48, 0.60, 0.18, 7, 8, 9
+	DATA 0.13, 0.55, 0.50, 11, 12, 10,  0.06, 0.34, 0.58, 13, 14, 12,  0.45, 0.32, 0.60, 4, 6, 15
+INCLUDE 'art/frames.gbas'
+END SUB
+
+; a small generator of its own for every thing that is drawn: it looks the same in every picture
+SUB pen_at(s%)
+	SHARED pen%
+	pen% = s% * 7919 + 12345
+END SUB
+FUNCTION some(a, b)
+	SHARED pen%
+	pen% = pen% * 1103515245 + 12345
+	some = a + (b - a) * ((pen% \ 65536) AND 32767) / 32768
+END FUNCTION
+FUNCTION fold(t) : fold = t * t * (3 - 2 * t) : END FUNCTION
+
+SUB tint(h%, bright, alpha) : COLOR red(h%) * bright, green(h%) * bright, blue(h%) * bright, alpha : END SUB
+
+; ---- the forest, in pencil (wake = 0, ink = 1) or in paint
+
+SUB dab_of_paint(h%, k%, x, y, size)
+	SHARED paint%
+	d% = dab%(h%, k%)
+	DRAW paint%, x - size / 2, y - size / 2, size, size, (d% MOD 4) * 128, (d% \ 4) * 128, 128, 128
+END SUB
+
+SUB branch(x, y, angle, long_, thick, h%, n%, inked%, wake, bend)
+	ex = x + SIN(angle) * long_ + bend : ey = y - COS(angle) * long_
+	IF inked% THEN COLOR 0.42, 0.40, 0.36, 0.5 ELSE COLOR 0.10, 0.075, 0.06
+	LINE x, y, (x + ex) / 2 + long_ * 0.06, (y + ey) / 2, thick
+	LINE (x + ex) / 2 + long_ * 0.06, (y + ey) / 2, ex, ey, thick * 0.6
+	FOR i% = 0 TO 4
+		dx = some(-34, 34) : dy = some(-30, 16) : size = some(26, 78) : k% = INT(some(0, 2.99)) : late = some(0, 0.6)
+		IF inked% THEN
+			COLOR 0.45, 0.43, 0.40, 0.28 : CIRCLE ex + dx, ey + dy, size * 0.42, 1.2
+		ELSE
+			grow = limit((wake - late) * 2.6, 0, 1)
+			IF grow > 0 THEN
+				grow = grow * (1 + 0.9 * grow * (1 - grow))
+				COLOR 1, 1, 1 : dab_of_paint h%, k%, ex + dx, ey + dy, size * grow
+			END IF
+		END IF
+	NEXT
+END SUB
+
+SUB draw_tree(t AS tree, inked%)
+	SHARED camera, clock
+	sx = t.x - camera
+	IF t.depth < 1 THEN sx = SCRW / 2 + (t.x - camera - SCRW / 2) * 0.78
+	IF sx < -260 OR sx > SCRW + 260 THEN EXIT SUB
+	gy = ground(limit(t.x, 0, LENGTH)) + 10 : IF t.depth < 1 THEN gy = 556
+	PUSH
+	TRANSLATE sx, gy : SCALE t.size * (0.55 + 0.45 * t.depth)
+	pen_at t.seed%
+	h = some(300, 430) : lean = some(-26, 26) : w = some(13, 22) : wind = SIN(clock * 0.9 + t.x * 0.01) * 5
+	IF inked% THEN COLOR 0.42, 0.40, 0.36, 0.5 ELSE COLOR 0.10, 0.075, 0.06
+	; the roots and the trunk, thinner and thinner
+	IF inked% = 0 THEN
+		TRIANGLE -w * 0.95, 4, w * 0.95, 4, 0, -h * 0.2 : TRIANGLE -w * 1.7, 5, w * 0.4, 5, -w * 0.2, -h * 0.07 : TRIANGLE w * 1.6, 5, -w * 0.4, 5, w * 0.2, -h * 0.08
+	END IF
+	px = 0 : py = 0
+	FOR i% = 1 TO 7
+		f = i% / 7 : nx = lean * f * f + some(-4, 4) + wind * f * f : ny = -h * f
+		LINE px, py, nx, ny, w * (1.05 - f * 0.8)
+		IF inked% = 0 THEN tint t.hue%, 0.55, 0.28 : LINE px + w * 0.2 * (1 - f), py, nx + w * 0.2 * (1 - f), ny, w * 0.16 : COLOR 0.10, 0.075, 0.06
+		px = nx : py = ny
+	NEXT
+	FOR i% = 0 TO 6
+		f = 0.42 + i% * 0.085 : side = 1 : IF i% AND 1 THEN side = -1
+		branch lean * f * f + wind * f * f, -h * f, side * some(0.5, 1.15), some(66, 128) * (1.1 - f * 0.45), w * (0.5 - f * 0.22), t.hue%, i%, inked%, t.awake, wind * 0.5
+	NEXT
+	branch lean + wind, -h, some(-0.2, 0.2), 52, w * 0.25, t.hue%, 7, inked%, t.awake, wind
+	POP
+END SUB
+
+SUB backdrop(picture%, alpha)
+	SHARED camera
+	COLOR 1, 1, 1, alpha
+	s = camera * 0.22 : n% = INT(s / 620) - 1
+	FOR i% = n% TO n% + 4
+		x = i% * 620 - s
+		IF i% AND 1 THEN DRAW picture%, x + 640, 6, -640, 620 ELSE DRAW picture%, x, 6, 640, 620
+	NEXT
+END SUB
+
+SUB slope(inked%)
+	SHARED camera, soil%, clock
+	IF inked% THEN
+		FOR x% = -(INT(camera) AND 7) TO SCRW STEP 8
+			y1 = ground(camera + x%) : y2 = ground(camera + x% + 8)
+			COLOR 0.80, 0.77, 0.69 : RECT x%, y1, 8, SCRH - y1
+			COLOR 0.42, 0.40, 0.36, 0.7 : LINE x%, y1, x% + 8, y2, 2
+		NEXT
+	ELSE
+		; strips of the painting, one beside the other, each as high as the ground is there
+		COLOR 1, 1, 1
+		FOR x% = -(INT(camera) AND 3) TO SCRW STEP 4
+			y = ground(camera + x%) : u% = (INT(camera) + x% + 896) MOD 896
+			DRAW soil%, x%, y - 9, 4, most(90, SCRH - y), u%, 0, 4, 88
+		NEXT
+		first% = INT(camera / 14)
+		FOR i% = first% TO first% + SCRW \ 14 + 1
+			pen_at i% : x = i% * 14 + some(-6, 6) : y = ground(limit(x, 0, LENGTH)) + 1
+			IF y < WATER + 8 THEN
+				tint INT(limit(x / LENGTH * 7 + some(-0.5, 0.5), 0, 6.99)), some(0.45, 1), 0.8
+				FOR k% = 0 TO 2 : LINE x - camera + k% * 3, y, x - camera + k% * 3 + some(-5, 5) + SIN(clock * 1.7 + x * 0.02) * 3, y - some(5, 20), 1.6 : NEXT
+			END IF
+		NEXT
+	END IF
+END SUB
+
+SUB solid_things(inked%)
+	SHARED camera, bark%
+	FOR i% = 0 TO TRUNKS
+		x = trunk(i%).x - camera
+		IF x > -300 AND x < SCRW + 300 THEN
+			g = ground(trunk(i%).x) + 8
+			IF inked% THEN
+				COLOR 0.42, 0.40, 0.36, 0.6 : LINE x + 4, g, x + 4, trunk(i%).y, 2 : LINE x + 58, g, x + 58, trunk(i%).y, 2
+			ELSE
+				COLOR 1, 1, 1 : y = g
+				WHILE y > trunk(i%).y
+					part = least(204, y - trunk(i%).y) : DRAW bark%, x + 2, y - part, 60, part, 0, 408 - part * 2 * 0.9 - 1, 44, part * 2 * 0.9 : y = y - part
+				WEND
+			END IF
+		END IF
+	NEXT
+	FOR i% = 0 TO LEDGES
+		x = ledge(i%).x - camera : w = ledge(i%).w
+		IF x > -400 AND x < SCRW + 100 THEN
+			pen_at i% * 31 + 5
+			IF inked% THEN
+				COLOR 0.42, 0.40, 0.36, 0.6 : LINE x, ledge(i%).y + 9, x + w, ledge(i%).y + 9, 16
+				COLOR 0.80, 0.77, 0.69 : LINE x, ledge(i%).y + 9, x + w, ledge(i%).y + 9, 12
+			ELSE
+				; a fallen branch, overgrown
+				COLOR 0.10, 0.075, 0.06 : LINE x, ledge(i%).y + 9, x + w, ledge(i%).y + 8, 17
+				FOR k% = 0 TO 5
+					s = some(0, 1) : tx = x + w * s : COLOR 0.10, 0.075, 0.06 : LINE tx, ledge(i%).y + 12, tx + some(-24, 24), ledge(i%).y + some(26, 54), 3
+				NEXT
+				COLOR 0.28, 0.19, 0.13 : LINE x + 6, ledge(i%).y + 5, x + w - 6, ledge(i%).y + 4, 3
+				h% = INT(limit(ledge(i%).x / LENGTH * 7, 0, 6.99)) : COLOR 1, 1, 1
+				FOR k% = 0 TO INT(w / 15) : dab_of_paint h%, INT(some(0, 2.99)), x + some(0, 1) * w, ledge(i%).y + some(6, 20), some(12, 30) : NEXT
+			END IF
+		END IF
+	NEXT
+END SUB
+
+SUB forest(picture%, inked%)
+	SHARED camera, far%, farink%, floor%
+	TARGET picture%
+	IF inked% THEN CLEAR 0.925, 0.905, 0.845 ELSE CLEAR 0.95, 0.91, 0.80
+	IF inked% THEN backdrop farink%, 0.5 ELSE backdrop far%, 0.62
+	FOR i% = 1 TO TREES STEP 2 : draw_tree woods(i%), inked% : NEXT
+	; the far shore, and the distance to it
+	FOR i% = 0 TO 3
+		IF inked% THEN COLOR 0.80, 0.77, 0.69, 0.5 ELSE tint INT(limit(camera / LENGTH * 7 + i% * 0.4, 0, 6.99)), 0.75, 0.22
+		RECT -20, 552 + i% * 9, SCRW + 40, 120
+	NEXT
+	COLOR 0.94, 0.91, 0.83, 0.24 : RECT 0, 0, SCRW, SCRH
+	FOR i% = 0 TO TREES STEP 2 : draw_tree woods(i%), inked% : NEXT
+	slope inked% : solid_things inked%
+	COLOR 1, 1, 1, 0.86
+	IF inked% = 0 THEN DRAW floor%, 0, 500, SCRW, 220, camera / 2, 0, SCRW / 2, 220
+	TARGET
+END SUB
+
+; what was thrown stays on the ground, on a layer of its own
+SUB new_splats
+	SHARED splats_made%, painted_splats%, floor%
+	WHILE painted_splats% < splats_made%
+		i% = painted_splats% MOD (SPLATS + 1) : painted_splats% = painted_splats% + 1 : pen_at painted_splats%
+		TARGET floor% : PUSH : TRANSLATE splat(i%).x / 2, splat(i%).y - 496 : SCALE 0.5, 0.34
+		FOR k% = 0 TO 40
+			a = some(0, 6.28) : r = some(0, 1) : r = r * r : tint splat(i%).hue%, some(0.75, 1.15), 0.9
+			DISC COS(a) * r * 96, SIN(a) * r * 70, 2 + (1 - r) * some(4, 24)
+		NEXT
+		POP : TARGET
+	WEND
+END SUB
+
+; where there is no colour yet
+SUB hide
+	SHARED camera, hidden%, painted%, brush%
+	TARGET hidden% : CLEAR 1, 1, 1 : BLEND ERASE : COLOR 1, 1, 1
+	FOR i% = 0 TO BLOOMS
+		r = bloom(i%).r * 1.42
+		IF bloom(i%).goal > 0 AND bloom(i%).x + r > camera AND bloom(i%).x - r < camera + SCRW THEN
+			PUSH : TRANSLATE bloom(i%).x - camera, bloom(i%).y : ROTATE i% * 0.7 : DRAW brush%, -r, -r, 2 * r, 2 * r : POP
+		END IF
+	NEXT
+	TARGET painted% : DRAW hidden%, 0, 0
+	BLEND ALPHA : TARGET
+END SUB
+
+; ---- the sprite
+
+SUB draw_frame(n%, alpha)
+	SHARED atlas%
+	COLOR 1, 1, 1, alpha
+	DRAW atlas%, -frame(n%).ax, -frame(n%).ay, frame(n%).w, frame(n%).h, frame(n%).x, frame(n%).y, frame(n%).w, frame(n%).h
+END SUB
+
+; a clip at a place between two of its frames: the later one fades in over the earlier
+SUB draw_clip(c%, at, around%, tween%)
+	n% = INT(at) : t = at - n% : m% = n% + 1 : last% = clip_count%(c%) - 1
+	IF around% THEN
+		n% = n% MOD (last% + 1) : m% = m% MOD (last% + 1)
+	ELSE
+		n% = limit(n%, 0, last%) : m% = limit(m%, 0, last%)
+	END IF
+	draw_frame clip_first%(c%) + n%, 1
+	IF tween% = 2 THEN t = limit(t * 4 - 3, 0, 1)		; neighbours that differ a lot: shortly
+	IF tween% AND t > 0.01 THEN draw_frame clip_first%(c%) + m%, fold(t)
+END SUB
+
+; angle of a direction, 0 is down, forward is positive
+FUNCTION aim(x, y)
+	IF y > 0.001 THEN
+		aim = ATN(x / y)
+	ELSEIF x > 0 THEN
+		aim = PI / 2 - ATN(y / most(x, 0.001))
+	ELSE
+		aim = -PI / 2 - ATN(y / least(x, -0.001))
+	END IF
+END FUNCTION
+
+; a leg from the hip to the ankle: the knee follows
+CONST THIGH = 22.5, SHIN = 25
+SUB draw_leg(hx, hy, fx, fy, pitch)
+	SHARED legs%
+	dx = fx - hx : dy = fy - hy : d = SQR(dx * dx + dy * dy)
+	IF d > THIGH + SHIN - 0.5 THEN s = (THIGH + SHIN - 0.5) / d : dx = dx * s : dy = dy * s : d = THIGH + SHIN - 0.5
+	c = limit((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * most(d, 1)), -0.999, 0.999)
+	a = aim(dx, dy) + PI / 2 - ATN(c / SQR(1 - c * c))
+	kx = SIN(a) * THIGH : ky = COS(a) * THIGH
+	b = aim(dx - kx, dy - ky)
+	COLOR 1, 1, 1
+	PUSH : TRANSLATE hx, hy : ROTATE -a : SCALE 0.44, 0.47 : DRAW legs%, -11, -3, 44, 58, 0, 0, 44, 58 : POP
+	PUSH : TRANSLATE hx + kx, hy + ky : ROTATE -b : SCALE 0.42, 0.40 : DRAW legs%, -17, -6, 56, 70, 60, 0, 56, 70 : POP
+	PUSH : TRANSLATE hx + dx, hy + dy : ROTATE pitch : SCALE 0.42 : DRAW legs%, -17, -6, 58, 38, 120, 0, 58, 38 : POP
+END SUB
+
+; one of two legs that walk: gait counts steps, a foot that stands stays where it is
+SUB step_leg(gait, hx, hy, reach, lift, stands, facing)
+	SHARED hero
+	p = gait / 2 - INT(gait / 2)
+	IF p < stands THEN
+		q = p / stands : fx = reach * (1 - 2 * q) : up = 0 : pitch = 0
+		IF q > 0.7 THEN pitch = (q - 0.7) * 1.6
+	ELSE
+		q = (p - stands) / (1 - stands) : fx = reach * (2 * fold(q) - 1) : up = lift * SIN(PI * q) : pitch = 0.5 - q * 0.9
+		IF lift = 0 THEN pitch = 0
+	END IF
+	; as high as the ground is there
+	slant = (floor_below(hero.x + (fx + hx) * facing * TALL, hero.y - 20) - hero.y) / TALL
+	draw_leg hx, hy, hx + fx, limit(slant, -14, 14) - 11 - up, pitch
+END SUB
+
+SUB draw_hero(x, y)
+	SHARED hero, clock, ticks%, finale%
+	v = ABS(hero.vx) : s = hero.since%
+	PUSH
+	TRANSLATE x, y : SCALE TALL * hero.facing%, TALL
+	SELECT CASE hero.does%
+	CASE S_STAND
+		IF v < 0.35 AND finale% > 0 THEN
+			draw_clip C_JOY, 0, 0, 0
+		ELSEIF v < 0.35 THEN
+			SCALE 1, 1 + 0.008 * SIN(clock * 2.4)
+			at = ABS(clock * 1.2 - 2 * INT(clock * 0.6) - 1) * 4.2 : draw_clip C_IDLE, at, 0, -1
+		ELSEIF v < 4.6 THEN
+			; the body rises and falls twice with every two steps
+			g = hero.gait : bob = 1.7 * COS(g * 2 * PI) : r = stride_of(v) / TALL / 2
+			step_leg g + 1, 4, -47 + bob, r, 11, 0.5, hero.facing%
+			step_leg g, -3, -47 + bob, r, 11, 0.5, hero.facing%
+			TRANSLATE 0, bob : draw_clip C_WALK, clock * 5, -1, -1
+		ELSE
+			g = hero.gait : bob = 4.5 * COS(g * 2 * PI) - 3 : r = stride_of(v) / TALL * 0.35
+			step_leg g + 1, -2, -44 + bob, r, 24, 0.35, hero.facing%
+			step_leg g, -9, -44 + bob, r, 24, 0.35, hero.facing%
+			TRANSLATE 0, bob : ROTATE 0.03 * COS(g * 2 * PI) : draw_clip C_RUN, clock * 9, -1, -1
+		END IF
+	CASE S_AIR
+		n% = ticks% - hero.threw%
+		IF hero.threw% > 0 AND n% < 24 THEN
+			draw_clip C_FLOAT, n% / 3, 0, 2
+		ELSEIF hero.vy < -9 THEN
+			draw_clip C_RISE, 0, 0, 0
+		ELSE
+			draw_clip C_AIR, limit((hero.vy + 9) / 3, 0, 6), 0, 2
+		END IF
+	CASE S_FLIP
+		n% = s / 4 : IF n% > 7 THEN n% = 7
+		draw_clip C_FLIP, n%, 0, 0
+	CASE S_ROLL
+		n% = s / 4 : draw_clip C_ROLL, n%, 0, 0
+	CASE S_SLIDE
+		draw_clip C_SLIDE, s / 2.6, 0, 2
+	CASE S_CRAWL
+		draw_clip C_CRAWL, ABS(hero.gait * 16 - 24 * INT(hero.gait * 16 / 24) - 12), 0, 2
+	CASE S_CLIMB
+		draw_clip C_CLIMB, ABS(hero.gait * 10 - 32 * INT(hero.gait * 10 / 32) - 16), 0, 2
+	CASE S_CAST
+		draw_clip C_CAST, s / 3.8, 0, 2
+	CASE S_LAND
+		draw_clip C_LAND, s / 2, 0, 2
+	CASE S_JOY
+		draw_clip C_JOY, 0, 0, 0
+	END SELECT
+	POP
+END SUB
+
+; ---- light and small things
+
+SUB glow(x, y, r, h%, power)
+	tint h%, power, 0.16 : FOR k% = 1 TO 6 : DISC x, y, r * k% / 6 : NEXT
+END SUB
+
+SUB small_things
+	SHARED camera, clock, paint%, light%, hero, hue%, ticks%
+	FOR i% = 0 TO ORBS
+		x = orb(i%).x - camera : y = orb(i%).y + SIN(clock * 2 + i%) * 6
+		IF x > -200 AND x < SCRW + 200 THEN
+			age% = ticks% - orb(i%).got%
+			IF orb(i%).got% = 0 THEN
+				BLEND ADD : glow x, y, 60 + 6 * SIN(clock * 3), i%, 0.55 : BLEND ALPHA
+				COLOR 1, 1, 1 : PUSH : TRANSLATE x, y : ROTATE SIN(clock + i%) * 0.5 : DRAW paint%, -29, -29, 58, 58, i% * 64, 512, 64, 64 : POP
+				BLEND ADD : COLOR 1, 1, 1, 0.5 : DRAW light%, x - 30, y - 34, 44, 44 : BLEND ALPHA
+			ELSEIF age% < 70 THEN
+				; collected: rings of light
+				BLEND ADD
+				FOR k% = 0 TO 2 : tint i%, 1.3, 0.5 * (1 - age% / 70) : CIRCLE x, y, age% * (3 + k% * 2.2) + 12, 7 - age% / 12 : NEXT
+				COLOR 1, 1, 1, 0.7 * (1 - age% / 70) : r = 70 + age% * 3 : DRAW light%, x - r, y - r, 2 * r, 2 * r
+				BLEND ALPHA
+			END IF
+		END IF
+	NEXT
+	FOR i% = 0 TO MOTES
+		IF air(i%).age% < air(i%).life% THEN
+			tint air(i%).hue%, 1.05, 1 - air(i%).age% / air(i%).life%
+			DISC air(i%).x - camera, air(i%).y, air(i%).size * (1.4 - 0.7 * air(i%).age% / air(i%).life%)
+		END IF
+	NEXT
+	FOR i% = 0 TO GLOBS
+		IF thrown(i%).live% THEN
+			x = thrown(i%).x - camera : y = thrown(i%).y
+			BLEND ADD : glow x, y, 46, thrown(i%).hue%, 1.6 : BLEND ALPHA
+			tint thrown(i%).hue%, 1.2, 1 : DISC x, y, 11 : DISC x - thrown(i%).vx * 0.9, y - thrown(i%).vy * 0.9, 7 : DISC x - thrown(i%).vx * 1.7, y - thrown(i%).vy * 1.7, 4
+		END IF
+	NEXT
+	IF hero.does% = S_CAST AND hero.since% < 22 THEN
+		BLEND ADD : glow hero.x - camera + 62 * hero.facing%, hero.y - 120, 14 + hero.since% * 2.4, hue%, 1.5 : BLEND ALPHA
+	END IF
+END SUB
+
+; ---- the water: what is above it, upside down, in strips
+
+SUB water_below
+	SHARED scene%, clock
+	BLEND ALPHA : COLOR 0.80, 0.85, 0.82 : RECT 0, WATER, SCRW, SCRH - WATER
+	FOR i% = 0 TO (SCRH - WATER) \ 3
+		y = WATER + i% * 3 : v = WATER - 5 - i% * 5.5 : dx = SIN(i% * 0.55 + clock * 1.9) * (0.6 + i% * 0.13) + SIN(i% * 0.21 - clock) * 1.5
+		COLOR 1, 1, 1, 0.74 - i% * 0.011 : DRAW scene%, dx, y + 3, SCRW, -3, 0, v, SCRW, 5
+	NEXT
+	FOR i% = 0 TO 13
+		pen_at i% + 77 : y = WATER + 5 + i% * 6 : x = some(0, SCRW) + SIN(clock * 0.5 + i%) * 30
+		COLOR 0.97, 0.95, 0.88, 0.34 : LINE x - some(20, 160), y, x + some(20, 160), y, 1.5
+	NEXT
+END SUB
+
+SUB texture
+	SHARED canvas%
+	BLEND MULTIPLY : COLOR 1, 1, 1
+	FOR i% = 0 TO 11 : DRAW canvas%, (i% MOD 4) * 420, (i% \ 4) * 250 : NEXT
+	BLEND ALPHA
+END SUB
+
+SUB score
+	SHARED paint%, collected%, finale%, ticks%
+	FOR i% = 0 TO ORBS
+		x = SCRW - 52 - (ORBS - i%) * 46
+		IF orb(i%).got% THEN
+			COLOR 1, 1, 1 : DRAW paint%, x, 20, 40, 40, i% * 64, 512, 64, 64
+		ELSE
+			tint i%, 0.8, 0.6 : CIRCLE x + 20, 40, 15, 2
+		END IF
+	NEXT
+	IF finale% THEN
+		a = limit((ticks% - finale% - 40) / 60, 0, 1)
+		FONT 0, 42 : COLOR 0.12, 0.17, 0.24, a : s$ = "From branch to bloom, color becomes life." : TEXT (SCRW - TEXTWIDTH(s$)) / 2, 92, s$
+	END IF
+END SUB
+
+SUB draw_world(part)
+	SHARED hero, camera, pencil%, painted%, hidden%, scene%
+	x = hero.ox + (hero.x - hero.ox) * part : y = hero.oy + (hero.y - hero.oy) * part
+	camera = INT(limit(x - SCRW * 0.42, 0, LENGTH - SCRW))
+	CALL new_splats
+	forest pencil%, 1 : forest painted%, 0
+	CALL hide
+	TARGET scene% : COLOR 1, 1, 1 : BLEND ALPHA
+	DRAW pencil%, 0, 0 : DRAW painted%, 0, 0
+	COLOR 0.1, 0.12, 0.16, 0.10
+	below = floor_below(x, y - 2) : IF hero.does% <> S_CLIMB THEN PUSH : TRANSLATE x - camera, below + 2 : SCALE 1, 0.16 : FOR k% = 1 TO 4 : DISC 0, 0, k% * 14 * (1 - limit((below - y) / 400, 0, 0.7)) : NEXT : POP
+	draw_hero x - camera, y
+	CALL small_things
+	TARGET
+	COLOR 1, 1, 1 : DRAW scene%, 0, 0
+	CALL water_below
+	CALL texture
+	CALL score
+END SUB
+
+SUB title
+	SHARED portrait%, clock
+	PUSH : TRANSLATE 340, 110
+	COLOR 0.95, 0.92, 0.84, 0.88 : RECT 0, 0, 820, 420, 26
+	COLOR 0.12, 0.17, 0.24, 0.5 : LINE 270, 130, 770, 130, 2
+	COLOR 1, 1, 1 : DRAW portrait%, 32, 32, 220, 356
+	COLOR 0.12, 0.17, 0.24 : FONT 0, 64 : TEXT 270, 40, "Forest Sprite"
+	FONT 0, 22
+	TEXT 274, 152, "left, right" + CHR$(10) + "space, up" + CHR$(10) + "up, down" + CHR$(10) + "X" + CHR$(10) + "C"
+	TEXT 430, 152, "walk, with shift run" + CHR$(10) + "jump, and once more" + CHR$(10) + "climb a trunk, crawl, slide" + CHR$(10) + "throw paint" + CHR$(10) + "roll"
+	FONT 0, 20 : COLOR 0.12, 0.17, 0.24, 0.55 + 0.35 * SIN(clock * 3) : TEXT 274, 344, "press a key, or wait and watch"
+	FOR i% = 0 TO 6 : tint i%, 1, 1 : DISC 282 + i% * 26, 312, 8 : NEXT
+	POP
+END SUB
+
+; every movement at ten moments: what the frames and the tweening are judged by
+SUB poses
+	SHARED hero, clock
+	DIM was AS sprite
+	was = hero
+	CLEAR 0.93, 0.91, 0.85 : hero.facing% = 1 : hero.x = 7500 : hero.y = ground(7500)
+	FOR m% = 0 TO 11
+		FOR k% = 0 TO 4
+			hero.does% = S_STAND : hero.vx = 0 : hero.vy = 0 : hero.since% = 0
+			t = k% / 5 + clock * 0.25 : t = t - INT(t) : c = clock : clock = t * 4
+			SELECT CASE m%
+			CASE 0 : s$ = "stand"
+			CASE 1 : s$ = "walk" : hero.vx = 3 : hero.gait = t * 2
+			CASE 2 : s$ = "run" : hero.vx = 6.6 : hero.gait = t * 2
+			CASE 3 : s$ = "jump" : hero.does% = S_AIR : hero.vy = -12 + t * 24
+			CASE 4 : s$ = "once more" : hero.does% = S_FLIP : hero.since% = t * 34
+			CASE 5 : s$ = "roll" : hero.does% = S_ROLL : hero.since% = t * 34
+			CASE 6 : s$ = "slide" : hero.does% = S_SLIDE : hero.since% = t * 44
+			CASE 7 : s$ = "crawl" : hero.does% = S_CRAWL : hero.gait = t * 1.5
+			CASE 8 : s$ = "climb" : hero.does% = S_CLIMB : hero.gait = t * 3.2
+			CASE 9 : s$ = "throw" : hero.does% = S_CAST : hero.since% = t * 26
+			CASE 10 : s$ = "land" : hero.does% = S_LAND : hero.since% = t * 12
+			CASE 11 : s$ = "joy" : hero.does% = S_JOY
+			END SELECT
+			x = 100 + (m% MOD 2) * 640 + k% * 112 : y = 116 + (m% \ 2) * 118
+			COLOR 0.12, 0.17, 0.24, 0.25 : LINE x - 40, y, x + 40, y
+			PUSH : TRANSLATE x, y : SCALE 0.58 : draw_hero 0, 0 : POP
+			clock = c
+		NEXT
+		COLOR 0.12, 0.17, 0.24, 0.6 : FONT 0, 15 : TEXT x - 500 - 36, y - 108, s$
+	NEXT
+	hero = was
+END SUB
