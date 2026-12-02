@@ -22,7 +22,7 @@ Syntax is coordinated with fasmg: its tokenizer, comments, numbers and strings a
 | | `AS BYTE` | 0..255 | a way to store an integer: it is cut to 8 bits when stored |
 | | `AS name` | record | see below |
 
-`DEFINT`, `DEFSNG` and `DEFDBL` change the type of names without a suffix from that line on. `AS` overrides the suffix in `DIM`,
+`DEFINT`, `DEFSNG` and `DEFDBL` change the type of names without a suffix from that line on, in a procedure until its end. `AS` overrides the suffix in `DIM`,
 `TYPE` and parameter lists. Assigning a floating point value to an integer rounds to even and is range checked. Truth is -1 / 0.
 
 Every operation on singles is rounded to a single, every operation on doubles to a double, on every target alike. A single
@@ -71,10 +71,11 @@ WHILE e / WEND
 DO [WHILE e | UNTIL e] / LOOP [WHILE e | UNTIL e]
 EXIT FOR|DO|WHILE|SUB|FUNCTION		CONTINUE FOR|DO|WHILE
 GOTO l	  GOSUB l    RETURN		ON e GOTO l, ...    ON e GOSUB l, ...
-DIM v [AS type], a(n), a(n, m)		subscripts 0..n, checked; bounds are constants
+DIM [SHARED] v [AS type], a(n), a(n, m)	subscripts 0..n, checked; bounds are constants
+SHARED v, ...				in a procedure: variables of the module
 TYPE name / field AS type, ... / END TYPE
 CONST name = constant, ...		SWAP a, b		variables, elements, fields
-DATA constant, ...    READ v, ...    RESTORE [label]
+DATA constant, ...    READ v, ...    RESTORE [label]	the DATA of the whole program are one list
 RANDOMIZE [n]				the same n gives the same numbers on every target
 END    STOP
 INCLUDE 'file'				its lines, as if they stood here
@@ -97,9 +98,8 @@ parameter:	a    b$    c AS DOUBLE		by value
 		v()    m(,) AS BYTE		an array of one or two dimensions, the caller's
 ```
 
-May be used before they are defined, and recursively. Other variables are local and start at zero, arrays and records too. Module variables
-become visible with `SHARED v` inside the procedure or `DIM SHARED v` at module level; the module's arrays and constants always are.
-Labels are local. A function returns with `name = e` or `RETURN e`, a value that is not a record.
+May be used before they are defined, and recursively. Their variables start at zero, arrays and records too. What
+they see of the module is said in the next section. A function returns with `name = e` or `RETURN e`, a value that is not a record.
 
 ```
 SUB sort(v())
@@ -115,13 +115,44 @@ SUB count(BYREF n%) : n% = n% + 1 : END SUB
 sort a() : move all(3), 1, 0 : count all(3).colour%
 ```
 
-The name of a `CONST` is taken everywhere: no variable, parameter, array or procedure can be declared with it afterwards.
-
 A `BYREF` argument has exactly the type of the parameter. An expression can be given too, a bracketed variable (`count (n%)+0`, `f((x))`) is one: the procedure then
 gets a temporary variable. `UBOUND(a [, dimension])` is the highest subscript, `LBOUND` is 0.
 
 Call a SUB as `name a, b`, `name(a, b)` or `CALL name(a, b)`. At the start of a line `name :` is a label, so use `CALL`
 there; the compiler says so.
+
+## Names and scopes
+
+There is the scope of the module, and every `SUB` and `FUNCTION` has one of its own. Blocks and `INCLUDE`d files have none.
+
+1. **One scope, one meaning.** Variables, arrays, records, parameters, constants and procedures share their names: what is declared a second time in a scope is an error, whichever
+   comes first. The suffix belongs to the name, so `n`, `n%` and `n$` are three.
+2. **What is inside hides what is outside**, in every use: a parameter, `DIM` or `CONST` of a procedure hides a variable, array, constant or procedure of that name until the end of
+   the procedure. A procedure that declares what it uses need not know the names of the rest of the program.
+3. **A declaration holds from its line on.** Before that, the name is what it is outside, so `CONST N = N + 1` and `DIM n(N)` work. A procedure above a declaration of the module
+   does not see it. Procedures and labels hold in the whole of their scope.
+4. **Of the module a procedure sees** constants, arrays, procedures, and what was declared with `DIM SHARED`. `SHARED v` is the module's variable `v` in this procedure, and gives the
+   module one if it has none yet.
+5. **A name that is not declared** is what is visible under that name. If nothing is, it becomes a variable of the scope it stands in. It never hides anything: where a constant or a
+   procedure is visible, `n = 1` is an error, and `DIM n` gives the procedure a variable of that name.
+6. **In a `FUNCTION` its own name** is the variable for the result, and the function itself with brackets, after `CALL` and as a statement.
+7. **Nothing remains of a procedure** when it ends: names, labels, `DEFINT`, `DEFSNG` and `DEFDBL`.
+8. **What belongs to the program stands at module level:** `DIM SHARED`, `TYPE`, `OPTION`, `SUB`, `FUNCTION`. `DATA` can stand anywhere, and is one list.
+9. **Names apart:** labels, each scope has its own; the names of `TYPE`s; the fields of each `TYPE`. They may be the same as other names, only a label cannot have the name of a procedure.
+10. **Reserved words** are nobody's: statements, functions and operators, and those of an add-on if the program includes it. Fields can have them.
+
+```
+CONST N = 5
+DIM SHARED total
+SUB s(n)				; hides the constant
+	total = total + n		; the module's
+	x = 1				; its own, nothing else has that name
+	DIM total(3)			; from here on, total is this array
+END SUB
+s N
+```
+
+`tests/scopes.py` has these rules once more, and tries every pair of declarations.
 
 ## ASM blocks
 

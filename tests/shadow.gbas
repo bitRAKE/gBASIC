@@ -1,0 +1,81 @@
+; what a procedure declares itself hides the names outside of it, and only there
+CONST LENGTH = 7680, RATE = 0.1, NAME$ = "module"
+CONST N = 5, N2 = 1
+TYPE t
+	x
+END TYPE
+DIM all(3), r0 AS t
+DIM SHARED seen
+SUB branch(x, y, length)
+	PRINT length : length = length + 1 : PRINT length
+END SUB
+SUB local_
+	DIM n(N), rate AS DOUBLE
+	FOR i% = 0 TO UBOUND(n) : n(i%) = i% * i% : NEXT
+	rate = 0.25
+	PRINT UBOUND(n), " ", n(5), " ", rate, " ", NAME$
+END SUB
+SUB refs(BYREF n%, rate(), name$)
+	n% = n% + 1 : rate(1) = 8 : PRINT name$, N
+END SUB
+SUB rec(n AS t) : n.x = n.x + 1 : PRINT n.x : END SUB
+SUB own
+	CONST N = N + 1, all = 9, seen = 2.5, branch = 3
+	PRINT N, " ", all, " ", seen, " ", branch, " ", LENGTH
+END SUB
+SUB own2
+	CONST N = "text"
+	PRINT N
+END SUB
+FUNCTION fact(n)
+	IF n <= 1 THEN RETURN 1
+	RETURN n * fact(n - 1)
+END FUNCTION
+branch 0, 0, 90
+CALL local_
+v% = 3 : refs v%, all(), "arg" : PRINT v%, " ", all(1)
+rec r0 : rec r0
+CALL own : CALL own2
+seen = 7 : PRINT N, " ", LENGTH, " ", RATE, " ", NAME$, " ", fact(N), " ", seen, " ", all(1)
+CALL late : CALL late : CALL elements : CALL turns
+PRINT N, " ", LENGTH
+; the constant until there is a variable, and not changed by it
+SUB late
+	a = N
+	DIM n
+	PRINT a, " ", n
+	n = 1
+END SUB
+SUB elements
+	DIM all(1) AS t, n AS t
+	all(1).x = N2 + 1 : n.x = all(1).x * 2
+	PRINT all(1).x, " ", n.x
+	DIM length(2, 2) AS BYTE
+	length(2, 2) = 200 : PRINT length(2, 2)
+END SUB
+SUB turns
+	DIM n AS INTEGER, rate
+	FOR n = 1 TO 2 : FOR rate = 1 TO 2 : PRINT n, rate, " ", : NEXT rate, n
+	READ n, rate : SWAP n, n : PRINT n, " ", rate
+	DATA 11, 12
+END SUB
+; a name that is declared twice in the same sense, the name of a FUNCTION in itself, and settings
+; that end with the procedure
+CALL settings : PRINT 7 / 2, " ", sum(4) : CALL twice : PRINT seen
+SUB settings
+	DEFINT
+	half = 7 / 2 : PRINT half, " ", 1 / 2
+	DEFDBL
+	PRINT 1 / 3
+END SUB
+FUNCTION sum(sum_)
+	IF sum_ < 1 THEN RETURN 0
+	sum = sum_
+	sum(0) : CALL sum(0) : sum 0
+	sum = sum + sum(sum_ - 1)
+END FUNCTION
+SUB twice
+	SHARED seen, N_
+	SHARED seen
+	seen = seen + 1 : N_ = 2
+END SUB

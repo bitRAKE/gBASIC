@@ -180,7 +180,7 @@ define KON kon
 define PROC proc
 ; FWD.name?.attribute, forward-referenceable
 define FWD fwd
-; CON.name?        -> CONST
+; CON.scope.name?  -> CONST
 define CON con
 ; RES.word?        -> reserved word
 define RES res
@@ -212,9 +212,16 @@ define FNX fnx
 ; type of a name without suffix, and of a floating point value that nothing else decides
 define DEFTYPE f
 define DEFFLT f
+define DEFTYPE0 f			; outside of the procedure
+define DEFFLT0 f
 
 iterate word, THEN,TO,STEP,ELSE,ELSEIF,AND,OR,XOR,NOT,MOD,IS,AS,UNTIL,USING,SHARED,BYREF
 	res.word? = 1
+end iterate
+
+; what AS knows by itself cannot be the name of a TYPE
+iterate word, INTEGER,SINGLE,DOUBLE,BYTE,STRING
+	typn.word? = 0
 end iterate
 
 define NAME
@@ -294,18 +301,79 @@ calminstruction checkname
 	gboops	'gBASIC: "' bappend s bappend '" is a reserved word'
 end calminstruction
 
-; what is declared would never be reached under the name of a CONST, which comes first in
-; every expression. The line is still read, so this is the only message about it.
-calminstruction unlikeconst
+; ---- scopes ("Names and scopes" in LANGUAGE.md)
+; The module is scope 0, every procedure has one of its own, and nothing else has. A name is looked
+; up in the scope of the procedure first; of the module it then sees CON.0, VAR.shared and FWD.
+; Whatever gives a name to something calls DECLARE, which alone decides whether it may.
+
+; NAME has already been given to WHAT -> EMSG
+?WHAT = 0
+calminstruction misnamed
 	local	s
-	arrange s, CON.NAME?
-	check	definite s
-	jno	done
 	arrange s, NAME
 	stringify s
-	compute s, 'gBASIC: "' bappend s bappend '" is the name of a CONST'
-	err	s
+	compute EMSG, 'gBASIC: "' bappend s bappend '" is the name of ' bappend WHAT
+end calminstruction
+
+; NAME is about to get a meaning in SCOPE: it must not have one there. The line is read on in any
+; case, so that what follows finds the name. FWD also knows the procedures that are still to come.
+calminstruction declare
+	local	a
+	compute WHAT, 'a CONST'
+	arrange a, CON.SCOPE.NAME?
+	check	definite a
+	jyes	taken
+	compute WHAT, 'a variable'
+	arrange a, VAR.SCOPE.NAME?
+	check	definite a
+	jyes	taken
+	check	SCOPE
+	jyes	done
+	compute WHAT, 'a procedure'
+	arrange a, FWD.NAME?.=id
+	check	defined a
+	jno	done
+ taken: call	misnamed
+	err	EMSG
   done:
+end calminstruction
+
+; is NAME the result of the FUNCTION that is being read? There it is also the FUNCTION. Flag: FOUND
+calminstruction own
+	local	a
+	compute FOUND, 0
+	check	SCOPE & PKIND = 2
+	jno	done
+	arrange a, VAR.SCOPE.NAME?
+	check	definite a
+	jno	done
+	check	a = RESULT
+	jno	done
+	compute FOUND, 1
+  done:
+end calminstruction
+
+; may NAME be called, or does something in SCOPE hide the procedure? Flag: FOUND
+calminstruction callable
+	local	a
+	check	SCOPE
+	jno	yes
+	compute WHAT, 'a CONST'
+	arrange a, CON.SCOPE.NAME?
+	check	definite a
+	jyes	taken
+	compute WHAT, 'a variable'
+	arrange a, VAR.SCOPE.NAME?
+	check	definite a
+	jno	yes
+	call	own
+	check	FOUND
+	jyes	yes
+ taken: call	misnamed
+	call	fail, EMSG
+	compute FOUND, 0
+	exit
+   yes: compute FOUND, 1
 end calminstruction
 
 ; type implied by the spelling of NAME -> VT
@@ -457,12 +525,21 @@ calminstruction findvar
 end calminstruction
 
 calminstruction getvar			; as above, but declare when missing
+	local	a
 	call	findvar
 	check	FOUND
 	jyes	done
 	call	checkname
-	call	unlikeconst
-	call	nametype
+	call	declare
+	check	SCOPE
+	jno	new
+	arrange a, FWD.NAME?.=id
+	check	defined a
+	jno	new
+	compute WHAT, 'a procedure (DIM gives this one a variable of that name)'
+	call	misnamed
+	err	EMSG
+   new: call	nametype
 	call	newsym
   done:
 end calminstruction
@@ -639,6 +716,35 @@ calminstruction round24
 	compute FBITS, 24
 	compute FEXP, 127
 	call	rounded
+end calminstruction
+
+; NAME -> AV, AT if it is a CONST here; FOUND tells. What a procedure declares itself hides
+; the constants of the module.
+calminstruction findcon
+	local	a
+	compute FOUND, 0
+	arrange a, CON.SCOPE.NAME?
+	check	definite a
+	jyes	found
+	check	SCOPE
+	jno	done
+	arrange a, VAR.SCOPE.NAME?
+	check	definite a
+	jyes	done
+	arrange a, CON.0.NAME?
+	check	definite a
+	jno	done
+ found: compute FOUND, 1
+	compute AV, a
+	arrange AT, =s
+	check	AV eqtype ''
+	jyes	done
+	arrange AT, =i
+	check	AV eqtype 1.0
+	jno	done
+	arrange AT, a.=type
+	transform AT
+  done:
 end calminstruction
 
 ; constant AV of type AT -> KON.NKON; counting NKON is left to the caller
@@ -1724,8 +1830,8 @@ string: compute AC, 1
 ident:	match	=NOT?, TOK
 	jyes	not_
 	arrange NAME, TOK
-	arrange a, CON.NAME?
-	check	definite a
+	call	findcon
+	check	FOUND
 	jyes	const
 	arrange a, FN.NAME?
 	transform a
@@ -1768,16 +1874,7 @@ stored: call	placeval
 	call	finish_call
 	jump	operator
  const: compute AC, 1
-	compute AV, a
-	arrange AT, =i
-	check	AV eqtype ''
-	jno	cnum
-	arrange AT, =s
- cnum:	check	AV eqtype 1.0
-	jno	chave
-	arrange AT, CON.NAME?.=type
-	transform AT
- chave: call	pushA
+	call	pushA
 	call	next
 	jump	operator
   func: call	next
@@ -1798,9 +1895,16 @@ applied:
 	jno	user
 	arrange a, SYM.VID.=dims
 	check	a
-	jno	user
+	jno	bare
 	arrange MARK, =call =arr VID
 	jump	enter
+  bare: call	own
+	check	FOUND
+	jyes	user
+	compute WHAT, 'a variable'
+	call	misnamed
+	call	fail, EMSG
+	exit
   user: arrange MARK, =call =user NAME
  enter: call	pushmark
 	compute n, 0
@@ -2071,8 +2175,8 @@ calminstruction lvalue
 	check	KIND = K_ID
 	jno	none
 	arrange NAME, TOK
-	arrange a, CON.NAME?
-	check	definite a
+	call	findcon
+	check	FOUND
 	jyes	const
 	call	next
 	arrange LVCODE,
@@ -2139,7 +2243,11 @@ stored: call	fields
 	arrange LVT, =i
   done: exit
   none: gboops	'gBASIC: variable expected'
- const: gboops	'gBASIC: a CONST cannot be changed'
+ const: arrange a, CON.SCOPE.NAME?
+	check	definite a
+	jyes	fixed
+	gboops	'gBASIC: a CONST cannot be changed (DIM gives the procedure a variable of that name)'
+ fixed: gboops	'gBASIC: a CONST cannot be changed'
  undim: gboops	'gBASIC: array was not dimensioned (DIM)'
   bare: gboops	'gBASIC: array used without subscript'
 end calminstruction
@@ -2404,18 +2512,7 @@ calminstruction stmt.CONST?
 	jno	no
 	arrange NAME, TOK
 	call	checkname
-	arrange a, CON.NAME?
-	check	definite a
-	jyes	dup
-	arrange a, VAR.SCOPE.NAME?
-	check	definite a
-	jyes	used
-	arrange a, VAR.0.NAME?
-	check	definite a
-	jyes	used
-	arrange a, FWD.NAME?.=id
-	check	definite a
-	jyes	used
+	call	declare
 	call	next
 	call	need_eq
 	take	NMSTK, NAME
@@ -2425,17 +2522,15 @@ calminstruction stmt.CONST?
 	call	popA
 	check	AC
 	jno	notconst
-	arrange a, CON.NAME?
+	arrange a, CON.SCOPE.NAME?
 	publish a, AV
-	arrange a, CON.NAME?.=type
+	arrange a, CON.SCOPE.NAME?.=type
 	publish a, AT
 	match	=,, TOK
 	jno	done
 	call	next
 	jump	again
     no: gboops	'gBASIC: name expected after CONST'
-   dup: gboops	'gBASIC: CONST is already defined'
-  used: gboops	'gBASIC: CONST has the name of a variable or procedure'
 notconst:
 	gboops	'gBASIC: CONST needs a constant expression'
   done:
@@ -2573,16 +2668,15 @@ calminstruction stmt.DIM?
 	compute shared, 0
 	match	=SHARED?, TOK
 	jno	each
+	check	SCOPE
+	jyes	inproc
 	compute shared, 1
 	call	next
   each: check	KIND = K_ID
 	jno	no
 	arrange NAME, TOK
 	call	checkname
-	call	unlikeconst
-	arrange a, VAR.SCOPE.NAME?
-	check	definite a
-	jyes	dup
+	call	declare
 	call	nametype
 	call	next
 	compute n, 0
@@ -2635,7 +2729,7 @@ calminstruction stmt.DIM?
 	call	next
 	jump	each
     no: gboops	'gBASIC: name expected after DIM'
-   dup: gboops	'gBASIC: variable is already in use'
+inproc: gboops	'gBASIC: DIM SHARED belongs at module level'
   done:
 end calminstruction
 
@@ -2651,8 +2745,13 @@ calminstruction stmt.SHARED?		; in a procedure: use the module's variable
 	call	getvar
 	compute SCOPE, s
 	arrange a, VAR.SCOPE.NAME?
+	check	definite a
+	jno	new
+	check	a = VID
+	jyes	said
+   new: call	declare
 	publish a, VID
-	call	next
+  said: call	next
 	match	=,, TOK
 	jno	done
 	call	next
@@ -3416,12 +3515,13 @@ calminstruction procedure
 	arrange NAME, TOK
 	arrange pname, TOK
 	call	checkname
-	call	unlikeconst
 	call	nametype
 	arrange rt, VT
 	compute NPROC, NPROC+1
 	compute id, NPROC
 	compute SCOPE, id
+	arrange DEFTYPE0, DEFTYPE
+	arrange DEFFLT0, DEFFLT
 	arrange a, PROC.id.=name
 	publish a, pname
 	gbir	=x.=proc id
@@ -3443,7 +3543,7 @@ pname_: check	KIND = K_ID
 	jno	no
 	arrange NAME, TOK
 	call	checkname
-	call	unlikeconst
+	call	declare
 	call	nametype
 	call	next
 	match	(, TOK
@@ -3519,6 +3619,7 @@ params_done:
 	match	=b, VT
 	jyes	noret
 	arrange NAME, pname
+	call	declare
 	call	newsym
 	call	typecode
 	compute RESULT, VID
@@ -3543,7 +3644,11 @@ params_done:
 	arrange a, FWD.pname?.=ret
 	publish a:, rt
 	exit
-   dup: gboops	'gBASIC: procedure is already defined'
+   dup: arrange NAME, pname
+	compute WHAT, 'a procedure'
+	call	misnamed
+	call	fail, EMSG
+	exit
 noret:	gboops	'gBASIC: a FUNCTION returns INTEGER, SINGLE, DOUBLE or STRING'
 nested: gboops	'gBASIC: procedures cannot be nested'
 inblock:
@@ -3701,6 +3806,12 @@ calminstruction holds_strings:		; PTYPE -> FOUND = 1
   done: compute PTYPE, t
 end calminstruction
 
+calminstruction outside 		; the procedure is over, and what it has set for its lines
+	compute SCOPE, 0
+	arrange DEFTYPE, DEFTYPE0
+	arrange DEFFLT, DEFFLT0
+end calminstruction
+
 calminstruction close_proc
 	local	k
 	check	SCOPE & PKIND = AV
@@ -3712,11 +3823,11 @@ calminstruction close_proc
 	call	release
 	gbir	=x.=endproc SCOPE
 	call	check_labels
-	compute SCOPE, 0
+	call	outside
 	exit
   open: match	k FRAME, FRAME
 	stringify k
-	compute SCOPE, 0
+	call	outside
   lose: take	, BLK
 	jyes	lose
 	gboops	'gBASIC: unclosed ' bappend k bappend ' at the end of the procedure'
@@ -3750,6 +3861,9 @@ end calminstruction
 calminstruction callstmt
 	local	n, name, bracket, a, r, depth
 	arrange name, NAME
+	call	callable
+	check	FOUND
+	jno	done
 	compute n, 0
 	compute bracket, 0
 	check	KIND = K_EOL
@@ -3866,6 +3980,8 @@ end calminstruction
 define GUI_ gui
 calminstruction stmt.OPTION?
 	local	v
+	check	SCOPE
+	jyes	inproc
 	match	=GUI?, TOK
 	jno	no
 	compute v, 1
@@ -3873,6 +3989,7 @@ calminstruction stmt.OPTION?
 	call	next
 	exit
     no: gboops	'gBASIC: GUI expected after OPTION'
+inproc: gboops	'gBASIC: OPTION belongs at module level'
 end calminstruction
 
 calminstruction stmt.COMMENT?
@@ -3960,6 +4077,9 @@ calminstruction statement
 	jyes	bracket
 	jump	sub
 bracket:
+	call	own
+	check	FOUND
+	jyes	sub
 	call	findvar
 	check	FOUND
 	jno	sub

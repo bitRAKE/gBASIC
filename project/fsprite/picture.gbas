@@ -63,11 +63,11 @@ SUB dab_of_paint(h%, k%, x, y, size)
 	DRAW paint%, x - size / 2, y - size / 2, size, size, (d% MOD 4) * 128, (d% \ 4) * 128, 128, 128
 END SUB
 
-SUB branch(x, y, angle, long_, thick, h%, n%, inked%, wake, bend)
-	ex = x + SIN(angle) * long_ + bend : ey = y - COS(angle) * long_
+SUB branch(x, y, angle, length, thick, h%, n%, inked%, wake, bend)
+	ex = x + SIN(angle) * length + bend : ey = y - COS(angle) * length
 	IF inked% THEN COLOR 0.42, 0.40, 0.36, 0.5 ELSE COLOR 0.10, 0.075, 0.06
-	LINE x, y, (x + ex) / 2 + long_ * 0.06, (y + ey) / 2, thick
-	LINE (x + ex) / 2 + long_ * 0.06, (y + ey) / 2, ex, ey, thick * 0.6
+	LINE x, y, (x + ex) / 2 + length * 0.06, (y + ey) / 2, thick
+	LINE (x + ex) / 2 + length * 0.06, (y + ey) / 2, ex, ey, thick * 0.6
 	FOR i% = 0 TO 4
 		dx = some(-34, 34) : dy = some(-30, 16) : size = some(26, 78) : k% = INT(some(0, 2.99)) : late = some(0, 0.6)
 		IF inked% THEN

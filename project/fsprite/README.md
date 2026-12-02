@@ -66,7 +66,8 @@ made smaller, strips of 3 and 4 pixels side by side, and colours above white. No
 
 ## What it met in gBASIC
 
-- Fixed: a parameter that had the name of a `CONST` of the module was accepted, and then read as the constant. It is an error now.
+- Fixed: a parameter that had the name of a `CONST` of the module was accepted, and then read as the constant. It hides the constant now, as it always hid variables. From this came one set of rules
+  for all names, see [LANGUAGE.md](../../LANGUAGE.md#names-and-scopes).
 - Fixed: when the browser lost the WebGL context, `gfx.js` did not notice, nothing was drawn and `POINT` gave 0. It is a runtime error now.
   (`vet.py webgl:gl` shows it where that ends at the Microsoft Basic Render Driver.)
 - `DRAW` cannot tint. The back leg could be darker, and the thrown paint one white picture instead of forty discs.

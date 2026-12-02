@@ -93,7 +93,8 @@ finds what is in there by its short name. It consists of
 1. a table of operations in the form of `BASIC.operations`, with a class letter of its own (`g`), and
    `define ADDONS 'path'` naming
 2. the language part, which `basic.g` includes at its end, in namespace `BASIC`, when everything it needs is defined:
-   `define fn.NAME? arguments : result : operation` and `calminstruction stmt.NAME?`;
+   `define fn.NAME? arguments : result : operation` and `calminstruction stmt.NAME?`. These words become reserved. An instruction that gives a name to something
+   calls `declare` first, one that uses a name asks `findcon` before `findvar`;
 3. where needed, functions that compile themselves (`define fn.NAME? custom : …` and `calminstruction fnx.NAME?`), and
    `addon_ready` for what has to be finished once the program has been read;
 4. for each target an implementation, included after the target. Native: define the operations, and redefine the macros
