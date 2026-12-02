@@ -237,6 +237,7 @@ define VT
 ?NEST = 0
 ?PKIND = 0				; inside a procedure: 1 = SUB, 2 = FUNCTION
 ?RESULT = 0				; its result variable
+?EXPLICIT = 0				; OPTION EXPLICIT: a name has to be declared before it is used
 define NMSTK
 define TYSTK
 define LOOPK
@@ -539,7 +540,14 @@ calminstruction getvar			; as above, but declare when missing
 	compute WHAT, 'a procedure (DIM gives this one a variable of that name)'
 	call	misnamed
 	err	EMSG
-   new: call	nametype
+	jump	make
+   new: check	EXPLICIT
+	jno	make
+	; said once for each scope: from here on, it is a variable
+	arrange a, NAME
+	stringify a
+	err	'gBASIC: "' bappend a bappend '" is not declared (OPTION EXPLICIT)'
+  make: call	nametype
 	call	newsym
   done:
 end calminstruction
@@ -3977,18 +3985,24 @@ calminstruction stmt.INCLUDE?
 end calminstruction
 
 ; OPTION GUI: no console, errors are shown in a window
+; OPTION EXPLICIT: from here on, every variable is declared before it is used
 define GUI_ gui
 calminstruction stmt.OPTION?
 	local	v
 	check	SCOPE
 	jyes	inproc
+	match	=EXPLICIT?, TOK
+	jyes	strict
 	match	=GUI?, TOK
 	jno	no
 	compute v, 1
 	publish GUI_:, v
 	call	next
 	exit
-    no: gboops	'gBASIC: GUI expected after OPTION'
+strict: compute EXPLICIT, 1
+	call	next
+	exit
+    no: gboops	'gBASIC: GUI or EXPLICIT expected after OPTION'
 inproc: gboops	'gBASIC: OPTION belongs at module level'
 end calminstruction
 

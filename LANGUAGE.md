@@ -80,6 +80,7 @@ RANDOMIZE [n]				the same n gives the same numbers on every target
 END    STOP
 INCLUDE 'file'				its lines, as if they stood here
 OPTION GUI				no console; runtime errors appear in a window (x86, x64)
+OPTION EXPLICIT				from here on, a variable is declared before it is used
 ASM / END ASM				assembly language (x86, x64), see below
 ```
 
@@ -135,6 +136,9 @@ There is the scope of the module, and every `SUB` and `FUNCTION` has one of its 
    module one if it has none yet.
 5. **A name that is not declared** is what is visible under that name. If nothing is, it becomes a variable of the scope it stands in. It never hides anything: where a constant or a
    procedure is visible, `n = 1` is an error, and `DIM n` gives the procedure a variable of that name.
+   After `OPTION EXPLICIT` that is an error, said once for each name in each scope, also for the variable of a `FOR`. A variable is declared with `DIM`, `DIM SHARED`, `SHARED` of one that the module has, as a
+   parameter, or as the result of a `FUNCTION`. Procedures and labels that are missing are errors anyway, so a procedure that is being drafted shows in one build what it still
+   lacks (fasm2 shows up to 100 errors). The lines above `OPTION EXPLICIT`, an `INCLUDE`d file among them, are not affected.
 6. **In a `FUNCTION` its own name** is the variable for the result, and the function itself with brackets, after `CALL` and as a statement.
 7. **Nothing remains of a procedure** when it ends: names, labels, `DEFINT`, `DEFSNG` and `DEFDBL`.
 8. **What belongs to the program stands at module level:** `DIM SHARED`, `TYPE`, `OPTION`, `SUB`, `FUNCTION`. `DATA` can stand anywhere, and is one list.

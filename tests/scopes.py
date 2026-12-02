@@ -13,7 +13,8 @@ exe = win(os.environ.get("FASMG") or os.path.join(fasm2, "fasmg.exe"))
 front = [exe, "-i", "include 'format/format.inc'"] if plain else [exe, "-iInclude('fasm2.inc')"]
 env = dict(os.environ, INCLUDE=home + ";" + plain if plain else os.path.join(fasm2, "include") + ";" + home)
 # what an error has to say, at the first place where it says anything
-class Error(str): pass
+class Error(str):
+    def times(self, n): e = Error(self); e.n = n; return e	# that many messages, all of them so
 ERROR = Error("is the name of a ")			# ... CONST, variable, procedure
 IS_CONST = Error("a CONST cannot be changed"); IS_ARRAY = Error("array used without subscript"); IS_RECORD = Error("a record has no value of its own"); NO_COPY = Error("a record of the same type expected")
 NO_ARRAY = Error("array was not dimensioned"); NO_RECORD = Error("only a record has fields")
@@ -247,6 +248,34 @@ for w in ("type", "name", "id", "shared_", "argc", "sig", "ret", "first", "q_", 
     test("variable " + w, "CONST c = 1\n%s = 5 : PRINT %s\n" % (w, w) + sub("s", w, "PRINT " + w) + "\ns 6", "5 6")
     test("const " + w, "CONST %s = 5\nPRINT %s\n" % (w, w) + sub("s", w, "PRINT " + w) + "\ns 6", "5 6")
 
+# ---- rule: after OPTION EXPLICIT a variable is declared before it is used
+
+UNDECLARED = Error("is not declared (OPTION EXPLICIT)")
+X = "OPTION EXPLICIT\n"
+for a, (ta, ra, ka) in OUT.items():			# every declaration still works, and so do they all inside
+    if a == "use": continue
+    test("explicit: %s" % a, X + ta + "\n" + ra, "10")
+    test("explicit: %s, seen inside" % a, X + ta + "\n" + sub("s", "", ra if a in VISIBLE else "SHARED q", ra) + "\nCALL s", "10 10" if a in VISIBLE else "10")
+for b, (pb, ab, tb, rb) in IN.items():
+    test("explicit: %s inside" % b, X + sub("s", pb, tb, rb) + "\n" + call("s", ab), "20")
+test("explicit: given ones", X.replace("\n", "") + " : DIM SHARED q : q = 10\n" + sub("s", "", "SHARED q", "PRINT q + given(1) + gr.x"), "")
+test("explicit: function below, without brackets", X + "PRINT q\n" + OUT["function"][0], "10")
+test("explicit: result", X + "FUNCTION q(n)\n\tq = n * 2\nEND FUNCTION\nPRINT q(5)", "10")
+test("explicit: what came before it", "q = 10\n" + sub("s", "", "x = 2", "PRINT x") + "\n" + X + "PRINT q\nCALL s", "10 2")
+for use in ("PRINT q", "q = 1", "x = 1 + q", "FOR q = 1 TO 2 : NEXT", "READ q\nDATA 20", "INPUT q", "SWAP q, gr.x", "more q", "PRINT UBOUND(q)"):
+    more = "\n" + sub("more", "BYREF v", "v = 1")
+    test("explicit: %s" % use, X + use + more, UNDECLARED)
+    test("explicit: %s inside" % use, X + sub("s", "", use) + more, UNDECLARED)
+test("explicit: shared without the module's", X + sub("s", "", "SHARED q"), UNDECLARED)
+test("explicit: shared before the module's", X + sub("s", "", "SHARED q") + "\nDIM SHARED q", UNDECLARED)
+test("explicit: once in a scope", X + "q = 1 : q = q + 1\nPRINT q\nIF q THEN q = 3", UNDECLARED.times(1))
+test("explicit: once in each scope", X + "q = 1\n" + sub("s", "", "q = 1", "PRINT q") + "\n" + sub("r", "", "PRINT q") + "\nPRINT q", UNDECLARED.times(3))
+test("explicit: each name", X + "a = 1 : b = a + c\n" + sub("s", "", "FOR i = 1 TO 2 : d = d + i : NEXT"), UNDECLARED.times(5))
+test("explicit: a draft", X + "DIM a\nCALL draft(a)\n" + sub("draft", "x", "total = total + x", "missing x", "PRINT totl"), Error("").times(3))
+test("explicit: the name of a procedure", X + OUT["function"][0] + "\n" + sub("s", "", "q = 1"), Error("is the name of a procedure").times(1))
+test("explicit: in a procedure", sub("s", "", "OPTION EXPLICIT"), HERE)
+test("explicit: what else", "OPTION EXPLICITLY", Error("GUI or EXPLICIT expected"))
+
 # ---- run
 
 def run(job):
@@ -254,10 +283,11 @@ def run(job):
     src = os.path.join(work, "%04d.gbas" % i); dst = os.path.join(work, "%04d.exe" % i)
     open(src, "w", newline="\n").write(text + "\n")
     try:
-        r = subprocess.run([*front, "-e9", "-i", "include 'basic/x64.g'", "-i", "include 'basic/basic.g'", src, dst], env=env, cwd=work, capture_output=True, text=True, timeout=100)
+        r = subprocess.run([*front, "-e100", "-i", "include 'basic/x64.g'", "-i", "include 'basic/basic.g'", src, dst], env=env, cwd=work, capture_output=True, text=True, timeout=100)
         log = r.stdout + r.stderr
         msg = re.findall(r"gBASIC: ([^\r\n]*)", log)
-        if r.returncode: got = want if msg and isinstance(want, Error) and want in msg[0] else "error: " + (msg[0] if msg else "the assembler's own, " + log[-300:])
+        if r.returncode and isinstance(want, Error) and hasattr(want, "n"): got = want if len(msg) == want.n and all(want in m for m in msg) else "error: %d messages: %s" % (len(msg), "; ".join(msg))
+        elif r.returncode: got = want if msg and isinstance(want, Error) and want in msg[0] else "error: " + (msg[0] if msg else "the assembler's own, " + log[-300:])
         else:
             r = subprocess.run([dst], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
             got = " ".join(r.stdout.split()) + (" (exit code %d)" % r.returncode if r.returncode else "")
