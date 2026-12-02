@@ -58,6 +58,7 @@ FUNCTION limit(v, lo, hi) : limit = most(lo, least(v, hi)) : END FUNCTION
 
 ; the surface of the ground
 FUNCTION ground(x)
+	DIM p, i%, t
 	p = limit(x, 0, LENGTH - 1) / GRID
 	i% = INT(p) : t = p - i%
 	ground = height(i%) + (height(i% + 1) - height(i%)) * t * t * (3 - 2 * t)
@@ -65,6 +66,7 @@ END FUNCTION
 
 ; what carries somebody at x who was not below y: the ground or a ledge
 FUNCTION floor_below(x, y)
+	DIM f, i%
 	f = ground(x)
 	FOR i% = 0 TO LEDGES
 		IF x > ledge(i%).x - 8 AND x < ledge(i%).x + ledge(i%).w + 8 AND ledge(i%).y >= y - 1 AND ledge(i%).y < f THEN f = ledge(i%).y
@@ -74,12 +76,14 @@ END FUNCTION
 
 SUB spread(x, y, goal)
 	SHARED blooms_made%
+	DIM i%
 	i% = blooms_made% MOD (BLOOMS + 1) : blooms_made% = blooms_made% + 1
 	bloom(i%).x = x : bloom(i%).y = y : bloom(i%).r = 10 : bloom(i%).goal = goal
 END SUB
 
 SUB drops(n%, x, y, vx, vy, wild, what%)
 	SHARED motes_made%
+	DIM k%, i%
 	FOR k% = 1 TO n%
 		i% = motes_made% MOD (MOTES + 1) : motes_made% = motes_made% + 1
 		air(i%).x = x + between(-6, 6) : air(i%).y = y + between(-6, 6)
@@ -95,6 +99,7 @@ END SUB
 
 SUB throw
 	SHARED hero, hue%, ticks%
+	DIM i%
 	FOR i% = 0 TO GLOBS
 		IF thrown(i%).live% = 0 THEN
 			thrown(i%).x = hero.x + 58 * hero.facing% : thrown(i%).y = hero.y - 118
@@ -116,6 +121,7 @@ END SUB
 ; one tick of the sprite, 1/60 second
 SUB move_hero(k%)
 	SHARED hero, lastkeys%, hue%
+	DIM fresh%, dir%, top, i%, below
 	fresh% = k% AND NOT lastkeys% : lastkeys% = k%
 	dir% = 0 : IF k% AND K_RIGHT THEN dir% = 1
 	IF k% AND K_LEFT THEN dir% = dir% - 1
@@ -215,6 +221,7 @@ FUNCTION stride_of(v) : stride_of = 40 + 62 * limit((v - 3) / 3.6, 0, 1) : END F
 
 SUB tick(k%)
 	SHARED ticks%, hero, collected%, hue%, splats_made%, finale%
+	DIM i%, j%, y
 	ticks% = ticks% + 1
 	move_hero k%
 	; what is touched is collected, and its colour spreads
@@ -266,6 +273,7 @@ END SUB
 
 SUB begin_world
 	SHARED hero, seed%, ticks%, hue%
+	DIM i%, h
 	seed% = 20260 : ticks% = 0 : hue% = 1
 	RESTORE terrain
 	FOR i% = 0 TO GRIDS : READ height(i%) : NEXT
@@ -302,6 +310,7 @@ DIM SHARED cue%, cue_left%
 
 SUB begin_visit
 	SHARED cue%, cue_left%
+	DIM i%
 	RESTORE visit : cue% = 0 : cue_left% = 0
 	FOR i% = 0 TO CUES : READ cue_x(i%), cue_keys%(i%), cue_ticks%(i%) : NEXT
 	EXIT SUB
@@ -314,6 +323,7 @@ END SUB
 
 FUNCTION visitor AS INTEGER
 	SHARED hero, cue%, cue_left%, collected%
+	DIM k%
 	k% = K_RIGHT
 	IF cue_left% > 0 THEN
 		k% = cue_keys%(cue% - 1) : cue_left% = cue_left% - 1

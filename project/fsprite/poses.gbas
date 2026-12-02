@@ -1,7 +1,9 @@
 ; poses.gbas -- every movement of the sprite, side by side and moving; space stops the time
 OPTION GUI
+OPTION EXPLICIT
 INCLUDE 'world.gbas'
 INCLUDE 'picture.gbas'
+DIM now, before
 SCREEN SCRW, SCRH, "Forest Sprite, poses"
 CALL begin_world : CALL begin_picture
 DO

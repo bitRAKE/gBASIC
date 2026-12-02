@@ -20,6 +20,7 @@ DIM SHARED camera, clock, painted_splats%, pen%
 SUB begin_picture
 	SHARED atlas%, legs%, paint%, far%, farink%, soil%, bark%, canvas%, brush%, portrait%
 	SHARED pencil%, painted%, hidden%, scene%, floor%, light%
+	DIM i%
 	atlas% = IMAGE("art/sprite.png") : legs% = IMAGE("art/legs.png") : paint% = IMAGE("art/paint.png")
 	far% = IMAGE("art/far.png") : farink% = IMAGE("art/farink.png") : soil% = IMAGE("art/ground.png")
 	bark% = IMAGE("art/bark.png") : canvas% = IMAGE("art/paper.png") : brush% = IMAGE("art/brush.png")
@@ -59,11 +60,13 @@ SUB tint(h%, bright, alpha) : COLOR red(h%) * bright, green(h%) * bright, blue(h
 
 SUB dab_of_paint(h%, k%, x, y, size)
 	SHARED paint%
+	DIM d%
 	d% = dab%(h%, k%)
 	DRAW paint%, x - size / 2, y - size / 2, size, size, (d% MOD 4) * 128, (d% \ 4) * 128, 128, 128
 END SUB
 
 SUB branch(x, y, angle, length, thick, h%, n%, inked%, wake, bend)
+	DIM ex, ey, i%, dx, dy, size, k%, late, grow
 	ex = x + SIN(angle) * length + bend : ey = y - COS(angle) * length
 	IF inked% THEN COLOR 0.42, 0.40, 0.36, 0.5 ELSE COLOR 0.10, 0.075, 0.06
 	LINE x, y, (x + ex) / 2 + length * 0.06, (y + ey) / 2, thick
@@ -84,6 +87,7 @@ END SUB
 
 SUB draw_tree(t AS tree, inked%)
 	SHARED camera, clock
+	DIM sx, gy, h, lean, w, wind, px, py, i%, f, nx, ny, side
 	sx = t.x - camera
 	IF t.depth < 1 THEN sx = SCRW / 2 + (t.x - camera - SCRW / 2) * 0.78
 	IF sx < -260 OR sx > SCRW + 260 THEN EXIT SUB
@@ -114,6 +118,7 @@ END SUB
 
 SUB backdrop(picture%, alpha)
 	SHARED camera
+	DIM s, n%, i%, x
 	COLOR 1, 1, 1, alpha
 	s = camera * 0.22 : n% = INT(s / 620) - 1
 	FOR i% = n% TO n% + 4
@@ -124,6 +129,7 @@ END SUB
 
 SUB slope(inked%)
 	SHARED camera, soil%, clock
+	DIM x%, y1, y2, y, u%, first%, i%, x, k%
 	IF inked% THEN
 		FOR x% = -(INT(camera) AND 7) TO SCRW STEP 8
 			y1 = ground(camera + x%) : y2 = ground(camera + x% + 8)
@@ -150,6 +156,7 @@ END SUB
 
 SUB solid_things(inked%)
 	SHARED camera, bark%
+	DIM i%, x, g, y, part, w, k%, s, tx, h%
 	FOR i% = 0 TO TRUNKS
 		x = trunk(i%).x - camera
 		IF x > -300 AND x < SCRW + 300 THEN
@@ -187,6 +194,7 @@ END SUB
 
 SUB forest(picture%, inked%)
 	SHARED camera, far%, farink%, floor%
+	DIM i%
 	TARGET picture%
 	IF inked% THEN CLEAR 0.925, 0.905, 0.845 ELSE CLEAR 0.95, 0.91, 0.80
 	IF inked% THEN backdrop farink%, 0.5 ELSE backdrop far%, 0.62
@@ -207,6 +215,7 @@ END SUB
 ; what was thrown stays on the ground, on a layer of its own
 SUB new_splats
 	SHARED splats_made%, painted_splats%, floor%
+	DIM i%, k%, a, r
 	WHILE painted_splats% < splats_made%
 		i% = painted_splats% MOD (SPLATS + 1) : painted_splats% = painted_splats% + 1 : pen_at painted_splats%
 		TARGET floor% : PUSH : TRANSLATE splat(i%).x / 2, splat(i%).y - 496 : SCALE 0.5, 0.34
@@ -221,6 +230,7 @@ END SUB
 ; where there is no colour yet
 SUB hide
 	SHARED camera, hidden%, painted%, brush%
+	DIM i%, r
 	TARGET hidden% : CLEAR 1, 1, 1 : BLEND ERASE : COLOR 1, 1, 1
 	FOR i% = 0 TO BLOOMS
 		r = bloom(i%).r * 1.42
@@ -242,6 +252,7 @@ END SUB
 
 ; a clip at a place between two of its frames: the later one fades in over the earlier
 SUB draw_clip(c%, at, around%, tween%)
+	DIM n%, t, m%, last%
 	n% = INT(at) : t = at - n% : m% = n% + 1 : last% = clip_count%(c%) - 1
 	IF around% THEN
 		n% = n% MOD (last% + 1) : m% = m% MOD (last% + 1)
@@ -268,6 +279,7 @@ END FUNCTION
 CONST THIGH = 22.5, SHIN = 25
 SUB draw_leg(hx, hy, fx, fy, pitch)
 	SHARED legs%
+	DIM dx, dy, d, s, c, a, kx, ky, b
 	dx = fx - hx : dy = fy - hy : d = SQR(dx * dx + dy * dy)
 	IF d > THIGH + SHIN - 0.5 THEN s = (THIGH + SHIN - 0.5) / d : dx = dx * s : dy = dy * s : d = THIGH + SHIN - 0.5
 	c = limit((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * most(d, 1)), -0.999, 0.999)
@@ -283,6 +295,7 @@ END SUB
 ; one of two legs that walk: gait counts steps, a foot that stands stays where it is
 SUB step_leg(gait, hx, hy, reach, lift, stands, facing)
 	SHARED hero
+	DIM p, q, fx, up, pitch, slant
 	p = gait / 2 - INT(gait / 2)
 	IF p < stands THEN
 		q = p / stands : fx = reach * (1 - 2 * q) : up = 0 : pitch = 0
@@ -298,6 +311,7 @@ END SUB
 
 SUB draw_hero(x, y)
 	SHARED hero, clock, ticks%, finale%
+	DIM v, s, at, g, bob, r, n%
 	v = ABS(hero.vx) : s = hero.since%
 	PUSH
 	TRANSLATE x, y : SCALE TALL * hero.facing%, TALL
@@ -353,11 +367,13 @@ END SUB
 ; ---- light and small things
 
 SUB glow(x, y, r, h%, power)
+	DIM k%
 	tint h%, power, 0.16 : FOR k% = 1 TO 6 : DISC x, y, r * k% / 6 : NEXT
 END SUB
 
 SUB small_things
 	SHARED camera, clock, paint%, light%, hero, hue%, ticks%
+	DIM i%, x, y, age%, k%, r
 	FOR i% = 0 TO ORBS
 		x = orb(i%).x - camera : y = orb(i%).y + SIN(clock * 2 + i%) * 6
 		IF x > -200 AND x < SCRW + 200 THEN
@@ -397,6 +413,7 @@ END SUB
 
 SUB water_below
 	SHARED scene%, clock
+	DIM i%, y, v, dx, x
 	BLEND ALPHA : COLOR 0.80, 0.85, 0.82 : RECT 0, WATER, SCRW, SCRH - WATER
 	FOR i% = 0 TO (SCRH - WATER) \ 3
 		y = WATER + i% * 3 : v = WATER - 5 - i% * 5.5 : dx = SIN(i% * 0.55 + clock * 1.9) * (0.6 + i% * 0.13) + SIN(i% * 0.21 - clock) * 1.5
@@ -410,6 +427,7 @@ END SUB
 
 SUB texture
 	SHARED canvas%
+	DIM i%
 	BLEND MULTIPLY : COLOR 1, 1, 1
 	FOR i% = 0 TO 11 : DRAW canvas%, (i% MOD 4) * 420, (i% \ 4) * 250 : NEXT
 	BLEND ALPHA
@@ -417,6 +435,7 @@ END SUB
 
 SUB score
 	SHARED paint%, collected%, finale%, ticks%
+	DIM i%, x, a, s$
 	FOR i% = 0 TO ORBS
 		x = SCRW - 52 - (ORBS - i%) * 46
 		IF orb(i%).got% THEN
@@ -433,6 +452,7 @@ END SUB
 
 SUB draw_world(part)
 	SHARED hero, camera, pencil%, painted%, hidden%, scene%
+	DIM x, y, below, k%
 	x = hero.ox + (hero.x - hero.ox) * part : y = hero.oy + (hero.y - hero.oy) * part
 	camera = INT(limit(x - SCRW * 0.42, 0, LENGTH - SCRW))
 	CALL new_splats
@@ -453,6 +473,7 @@ END SUB
 
 SUB title
 	SHARED portrait%, clock
+	DIM i%
 	PUSH : TRANSLATE 340, 110
 	COLOR 0.95, 0.92, 0.84, 0.88 : RECT 0, 0, 820, 420, 26
 	COLOR 0.12, 0.17, 0.24, 0.5 : LINE 270, 130, 770, 130, 2
@@ -469,6 +490,7 @@ END SUB
 ; every movement at ten moments: what the frames and the tweening are judged by
 SUB poses
 	SHARED hero, clock
+	DIM m%, k%, t, c, s$, x, y
 	DIM was AS sprite
 	was = hero
 	CLEAR 0.93, 0.91, 0.85 : hero.facing% = 1 : hero.x = 7500 : hero.y = ground(7500)

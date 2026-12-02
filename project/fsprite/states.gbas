@@ -1,5 +1,7 @@
 ; states.gbas -- the world without pictures: every target has to print the same
+OPTION EXPLICIT
 INCLUDE 'world.gbas'
+DIM n%, sum%, i%
 CALL begin_world : CALL begin_visit
 FOR n% = 1 TO 2400
 	tick visitor()

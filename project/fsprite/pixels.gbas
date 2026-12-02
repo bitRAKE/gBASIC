@@ -1,9 +1,11 @@
 ; pixels.gbas -- what the visitor sees, pixel by pixel, for vet.py to compare
 ;	Nothing depends on the time or the display, and no window is shown: there is no FLIP.
+OPTION EXPLICIT
 INCLUDE 'world.gbas'
 INCLUDE 'picture.gbas'
 
 CONST SHOTS = 16
+DIM shot%, i%, stop_at%
 SCREEN SCRW, SCRH, "Forest Sprite, compared"
 CALL begin_world : CALL begin_picture : CALL begin_visit
 PRINT "@", GPU$
@@ -20,6 +22,7 @@ shots_at:
 DATA 1, 60, 136, 190, 262, 330, 480, 660, 745, 830, 1000, 1250, 1443, 1800, 2160, 2345, 2520
 
 SUB show(n%)
+	DIM y%, x%
 	PRINT "#", n%, " ", SCRW, " ", SCRH
 	FOR y% = 0 TO SCRH - 1
 		FOR x% = 0 TO SCRW - 1 : PRINT POINT(x%, y%), " ", : NEXT

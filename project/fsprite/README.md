@@ -24,6 +24,8 @@ down crawls, or slides when running. X throws paint, C rolls. F1 shows the devic
 `world.gbas` is the simulation: ground, ledges, trunks, the sprite, paint, drops, and the visitor who plays by itself. It draws nothing and uses
 no function whose last digit may differ, so it is the same everywhere. `picture.gbas` draws it. `fsprite.gbas`, `poses.gbas`, `states.gbas`
 and `pixels.gbas` are the programs; each is a page long and includes what it needs.
+Each program begins with `OPTION EXPLICIT`, before its `INCLUDE`s, so the two parts are checked as well: every procedure declares its variables
+in one `DIM`, after its `SHARED` lines. A misspelt name is then an error, not a new variable that is 0.
 
 Each picture is composed of layers. The forest is drawn twice, in pencil and in paint. A third layer is filled, the colour that has
 spread so far is erased from it with a brush, and what is left of it is erased from the painted forest: so paint lies over pencil with ragged soft edges.

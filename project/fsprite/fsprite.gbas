@@ -1,8 +1,10 @@
 ; fsprite.gbas -- Forest Sprite, the program to play: vulkan, opengl, dx12, webgl
 ;	make.cmd builds all of them
 OPTION GUI
+OPTION EXPLICIT
 INCLUDE 'world.gbas'
 INCLUDE 'picture.gbas'
+DIM mode%, idle, then_, now, k%, late
 
 SCREEN SCRW, SCRH, "Forest Sprite"
 CALL begin_world : CALL begin_picture : CALL begin_visit
