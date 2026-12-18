@@ -5,18 +5,28 @@
 CONST SCRW = 1280, SCRH = 720, WATER = 636
 CONST LENGTH = 7680, GRID = 160, GRIDS = 48
 CONST TREES = 71, LEDGES = 18, TRUNKS = 3, ORBS = 6, BLOOMS = 63, GLOBS = 7, SPLATS = 63, MOTES = 127
+CONST THICKETS = 1, BUDS = 0, SEEDS = 0, PUFFS = 23
 
-; what the sprite does
-CONST S_STAND = 0, S_AIR = 1, S_FLIP = 2, S_ROLL = 3, S_SLIDE = 4, S_CRAWL = 5, S_CLIMB = 6, S_CAST = 7, S_LAND = 8, S_JOY = 9
+; Forrest: clips, effects and when things happen in them come from the atlas
+INCLUDE 'art/clips.gbas'
+CONST SIZE = 0.8				; world pixels for a pixel of the atlas
+CONST FLY = 52					; ticks that thrown paint flies straight, before it falls
+CONST HARD_LANDING = 13.5
+
+; what Forrest does
+CONST S_STAND = 0, S_AIR = 1, S_TWIRL = 2, S_DASH = 3, S_SLIDE = 4, S_CRAWL = 5, S_CLIMB = 6, S_CAST = 7, S_LAND = 8, S_JOY = 9, S_SUMMON = 10
 ; keys, added up
-CONST K_LEFT = 1, K_RIGHT = 2, K_UP = 4, K_DOWN = 8, K_JUMP = 16, K_RUN = 32, K_CAST = 64, K_ROLL = 128
+CONST K_LEFT = 1, K_RIGHT = 2, K_UP = 4, K_DOWN = 8, K_JUMP = 16, K_RUN = 32, K_CAST = 64, K_DASH = 128, K_SUMMON = 256
 
 TYPE sprite
 	x, y, vx, vy				; where its feet are, and the speed, in pixels per tick
 	ox, oy					; a tick ago
 	facing%, does%, since%			; 1 right, -1 left; S_...; ticks since it does that
-	jumps%, gait, trunk%, wet%		; gait: steps that were made, with fraction
-	hit, threw%				; how fast it touched the ground; when it threw paint
+	jumps%, gait, trunk%, wet%		; gait: how far it went on its feet
+	hit, cast_up%				; impact speed; selected direction of a grounded cast
+	air_cast%, air_cast_age%		; cast clip and ticks while airborne
+	takeoff%, climb_over%, climb_move%	; jump and trunk transition poses
+	aloft%, dashed%, still%			; in the air; dashed in this jump already; ticks it stood still
 END TYPE
 TYPE place					; a ledge, a trunk that can be climbed, something to collect
 	x, y, w, got%
@@ -28,17 +38,30 @@ TYPE ring					; colour that spreads
 	x, y, r, goal
 END TYPE
 TYPE glob					; paint that was thrown
-	x, y, vx, vy, hue%, live%
+	x, y, vx, vy, hue%, live%, age%
 END TYPE
 TYPE mote					; a drop in the air
 	x, y, vx, vy, size, age%, life%, hue%
 END TYPE
+TYPE thicket					; thorns across the way: only a dash breaks through
+	x, h, broken%
+END TYPE
+TYPE bud					; it hangs high, closed around an orb: paint opens it, and the orb falls
+	x, y, orb%, opened%, vy
+END TYPE
+TYPE sprout					; a seed: where Forrest summons, its flower grows and carries
+	x, high, woke%, h			; how high it grows, when it woke up, how high it is
+END TYPE
+TYPE puff					; an effect of the atlas
+	x, y, facing%, fx%, born%, follow%	; follow%: x, y are from Forrest, who it moves with
+END TYPE
 
 DIM SHARED hero AS sprite
-DIM SHARED ticks%, seed%, collected%, hue%, lastkeys%, blooms_made%, splats_made%, motes_made%, finale%
+DIM SHARED ticks%, seed%, collected%, hue%, lastkeys%, blooms_made%, splats_made%, motes_made%, puffs_made%, finale%
 DIM height(GRIDS), ledge(LEDGES) AS place, trunk(TRUNKS) AS place, orb(ORBS) AS place, woods(TREES) AS tree
 DIM bloom(BLOOMS) AS ring, thrown(GLOBS) AS glob, splat(SPLATS) AS glob, air(MOTES) AS mote
-DIM zone%(6)
+DIM thorn(THICKETS) AS thicket, bud(BUDS) AS bud, sprout(SEEDS) AS sprout, puff(PUFFS) AS puff
+DIM track_clip%(TRACKS), track_tick%(TRACKS), track_fx%(TRACKS), track_x(TRACKS), track_y(TRACKS), track_world%(TRACKS), track_ground%(TRACKS)
 
 ; 0 <= chance < 1, from a linear congruential generator
 FUNCTION chance
@@ -64,12 +87,18 @@ FUNCTION ground(x)
 	ground = height(i%) + (height(i% + 1) - height(i%)) * t * t * (3 - 2 * t)
 END FUNCTION
 
-; what carries somebody at x who was not below y: the ground or a ledge
+; what carries somebody at x who was not below y: the ground, a ledge, or a flower that grew
 FUNCTION floor_below(x, y)
-	DIM f, i%
+	DIM f, i%, g
 	f = ground(x)
 	FOR i% = 0 TO LEDGES
 		IF x > ledge(i%).x - 8 AND x < ledge(i%).x + ledge(i%).w + 8 AND ledge(i%).y >= y - 1 AND ledge(i%).y < f THEN f = ledge(i%).y
+	NEXT
+	FOR i% = 0 TO SEEDS
+		IF sprout(i%).h > 0 AND ABS(x - sprout(i%).x) < 58 THEN
+			g = ground(sprout(i%).x) - sprout(i%).h
+			IF g >= y - 1 AND g < f THEN f = g
+		END IF
 	NEXT
 	floor_below = f
 END FUNCTION
@@ -92,19 +121,45 @@ SUB drops(n%, x, y, vx, vy, wild, what%)
 	NEXT
 END SUB
 
-SUB starts(what%)
-	SHARED hero
-	hero.does% = what% : hero.since% = 0
+; an effect: x, y in pixels of the atlas from Forrest, facing the way Forrest does
+SUB puff_at(fx%, x, y, follow%)
+	SHARED hero, puffs_made%, ticks%
+	DIM i%
+	i% = puffs_made% MOD (PUFFS + 1) : puffs_made% = puffs_made% + 1
+	puff(i%).fx% = fx% : puff(i%).born% = ticks% : puff(i%).follow% = follow% : puff(i%).facing% = hero.facing%
+	IF follow% THEN
+		puff(i%).x = x : puff(i%).y = y
+	ELSE
+		puff(i%).x = hero.x + x * SIZE * hero.facing% : puff(i%).y = hero.y + y * SIZE
+	END IF
 END SUB
 
-SUB throw
-	SHARED hero, hue%, ticks%
+SUB starts(what%)
+	SHARED hero
+	hero.does% = what% : hero.since% = 0 : hero.still% = 0
+	hero.air_cast% = 0 : hero.takeoff% = 0 : hero.climb_over% = 0 : hero.climb_move% = 0
+END SUB
+
+; paint flies from the hand, straight ahead or up, as far as FLY lasts; then it falls
+SUB throw(c%)
+	SHARED hero, hue%
 	DIM i%
+	DIM x, y, up%
+	SELECT CASE c%
+	CASE CL_CAST_UP : x = CAST_UP_PROJECTILE_SPAWN_X : y = CAST_UP_PROJECTILE_SPAWN_Y : up% = 1
+	CASE CL_AIR_CAST : x = AIR_CAST_PROJECTILE_SPAWN_X : y = AIR_CAST_PROJECTILE_SPAWN_Y
+	CASE CL_AIR_CAST_UP : x = AIR_CAST_UP_PROJECTILE_SPAWN_X : y = AIR_CAST_UP_PROJECTILE_SPAWN_Y : up% = 1
+	CASE ELSE : x = CAST_PROJECTILE_SPAWN_X : y = CAST_PROJECTILE_SPAWN_Y
+	END SELECT
 	FOR i% = 0 TO GLOBS
 		IF thrown(i%).live% = 0 THEN
-			thrown(i%).x = hero.x + 58 * hero.facing% : thrown(i%).y = hero.y - 118
-			thrown(i%).vx = 8.5 * hero.facing% + hero.vx * 0.6 : thrown(i%).vy = -5.5 : thrown(i%).hue% = hue% : thrown(i%).live% = 1
-			hero.threw% = ticks%
+			thrown(i%).x = hero.x + x * SIZE * hero.facing% : thrown(i%).y = hero.y + y * SIZE
+			IF up% THEN
+				thrown(i%).vx = 6.4 * hero.facing% : thrown(i%).vy = -6.4
+			ELSE
+				thrown(i%).vx = 9.5 * hero.facing% + hero.vx * 0.4 : thrown(i%).vy = -0.55
+			END IF
+			thrown(i%).hue% = hue% : thrown(i%).live% = 1 : thrown(i%).age% = 0
 			drops 8, thrown(i%).x, thrown(i%).y, thrown(i%).vx * 0.2, -1, 2, hue%
 			EXIT FOR
 		END IF
@@ -114,14 +169,63 @@ END SUB
 SUB leap(speed)
 	SHARED hero, hue%
 	hero.vy = -speed : hero.jumps% = hero.jumps% + 1
-	IF hero.jumps% > 1 THEN starts S_FLIP ELSE starts S_AIR
+	IF hero.jumps% > 1 THEN
+		starts S_TWIRL
+	ELSE
+		starts S_AIR : hero.takeoff% = 1
+	END IF
 	drops 7, hero.x, hero.y - 4, -hero.vx * 0.3, -1, 1.6, hue%
 END SUB
 
-; one tick of the sprite, 1/60 second
+; colour around Forrest, and a seed nearby wakes up
+SUB summoned
+	SHARED hero, hue%, ticks%
+	DIM i%
+	spread hero.x, hero.y - 90, 330 : drops 26, hero.x, hero.y - 100, 0, -2.5, 3, hue%
+	FOR i% = 0 TO SEEDS
+		IF sprout(i%).woke% = 0 AND ABS(sprout(i%).x - hero.x) < 80 THEN sprout(i%).woke% = ticks%
+	NEXT
+END SUB
+
+SUB break_through(i%)
+	SHARED ticks%, hero
+	DIM g
+	thorn(i%).broken% = ticks% : g = ground(thorn(i%).x)
+	spread thorn(i%).x, g - 140, 460
+	drops 44, thorn(i%).x, g - 120, hero.vx * 0.4, -3, 5, INT(limit(thorn(i%).x / LENGTH * 7, 0, 6.99))
+	puff_at FX_TWIRL_LEAVES, 30, -150, 0 : puff_at FX_TWIRL_LEAVES, 60, -60, 0
+END SUB
+
+; the effects of the atlas that the action Forrest is in starts now
+SUB play_tracks
+	SHARED hero
+	DIM c%, t%, i%
+	c% = -1 : t% = hero.since%
+	SELECT CASE hero.does%
+	CASE S_CAST : IF hero.cast_up% THEN c% = CL_CAST_UP ELSE c% = CL_CAST
+	CASE S_DASH : c% = CL_DASH
+	CASE S_AIR, S_TWIRL
+		IF hero.air_cast% THEN
+			c% = hero.air_cast% : t% = hero.air_cast_age%
+		ELSEIF hero.does% = S_TWIRL THEN
+			c% = CL_AIR_TWIRL
+		END IF
+	CASE S_LAND : IF hero.hit >= HARD_LANDING THEN c% = CL_LAND_HARD ELSE c% = CL_LAND
+	CASE S_SLIDE : c% = CL_SLIDE
+	CASE S_SUMMON : c% = CL_SUMMON
+	END SELECT
+	FOR i% = 0 TO TRACKS
+		; the bolt that is cast is a thing of its own, see throw
+		IF track_clip%(i%) = c% AND track_tick%(i%) = t% AND track_fx%(i%) <> FX_CAST_PROJECTILE AND track_fx%(i%) <> FX_CAST_PROJECTILE_UP THEN
+			IF track_ground%(i%) = 0 OR hero.aloft% = 0 THEN puff_at track_fx%(i%), track_x(i%), track_y(i%), 1 - track_world%(i%)
+		END IF
+	NEXT
+END SUB
+
+; one tick of Forrest, 1/60 second
 SUB move_hero(k%)
 	SHARED hero, lastkeys%, hue%
-	DIM fresh%, dir%, top, i%, below
+	DIM fresh%, dir%, top, i%, below, was, cycle
 	fresh% = k% AND NOT lastkeys% : lastkeys% = k%
 	dir% = 0 : IF k% AND K_RIGHT THEN dir% = 1
 	IF k% AND K_LEFT THEN dir% = dir% - 1
@@ -133,12 +237,15 @@ SUB move_hero(k%)
 	CASE S_STAND
 		hero.vx = hero.vx + limit(dir% * top - hero.vx, -0.42, 0.42)
 		IF dir% THEN hero.facing% = dir%
+		IF ABS(hero.vx) < 0.35 THEN hero.still% = hero.still% + 1 ELSE hero.still% = 0
 		IF fresh% AND K_JUMP THEN
 			leap 12.6
 		ELSEIF fresh% AND K_CAST THEN
-			starts S_CAST
-		ELSEIF fresh% AND K_ROLL THEN
-			hero.vx = 7.4 * hero.facing% : starts S_ROLL
+			starts S_CAST : hero.cast_up% = k% AND K_UP
+		ELSEIF fresh% AND K_DASH THEN
+			starts S_DASH
+		ELSEIF fresh% AND K_SUMMON THEN
+			starts S_SUMMON
 		ELSEIF (k% AND K_DOWN) AND ABS(hero.vx) > 5 THEN
 			hero.vx = hero.vx * 1.15 : starts S_SLIDE
 		ELSEIF k% AND K_DOWN THEN
@@ -152,34 +259,73 @@ SUB move_hero(k%)
 	CASE S_SLIDE
 		hero.vx = hero.vx * 0.975
 		IF hero.since% MOD 4 = 0 THEN drops 1, hero.x - 40 * hero.facing%, hero.y - 4, -1 * hero.facing%, -1, 1.2, hue%
-		IF hero.since% > 44 OR ABS(hero.vx) < 1 THEN starts S_STAND
+		IF hero.since% > 1 AND hero.since% MOD 12 = 1 THEN puff_at FX_GROUND_SCUFF, -20, -4, 0
+		IF ABS(hero.vx) < 1 AND hero.since% < AT_SLIDE_RISE THEN hero.since% = AT_SLIDE_RISE
+		IF hero.since% >= TICKS_SLIDE THEN starts S_STAND
 		IF fresh% AND K_JUMP THEN leap 13.2
-	CASE S_ROLL
-		IF hero.since% > 34 THEN starts S_STAND
-		IF fresh% AND K_JUMP THEN leap 12.6
+	CASE S_DASH
+		; gathers itself, shoots ahead without falling, and slows down
+		IF hero.since% < AT_DASH_DASH_START THEN
+			IF dir% THEN hero.facing% = dir%
+			hero.vx = hero.vx * 0.7 : hero.vy = hero.vy * 0.5
+		ELSEIF hero.since% < AT_DASH_LAND THEN
+			hero.vx = 12.5 * hero.facing% : hero.vy = 0
+		ELSE
+			hero.vx = hero.vx * 0.84
+		END IF
+		IF hero.since% >= TICKS_DASH THEN
+			IF hero.aloft% THEN starts S_AIR ELSE starts S_STAND
+		ELSEIF (fresh% AND K_JUMP) AND hero.since% >= AT_DASH_LAND AND hero.aloft% = 0 THEN
+			leap 12.6
+		END IF
 	CASE S_CAST
 		hero.vx = hero.vx * 0.82
-		IF hero.since% = 12 THEN throw
-		IF hero.since% > 26 THEN starts S_STAND
+		IF hero.since% <= AT_CAST_PROJECTILE_SPAWN THEN hero.cast_up% = k% AND K_UP
+		IF hero.cast_up% THEN
+			IF hero.since% = AT_CAST_UP_PROJECTILE_SPAWN THEN throw CL_CAST_UP
+			IF hero.since% >= TICKS_CAST_UP THEN starts S_STAND
+		ELSE
+			IF hero.since% = AT_CAST_PROJECTILE_SPAWN THEN throw CL_CAST
+			IF hero.since% >= TICKS_CAST THEN starts S_STAND
+		END IF
+	CASE S_SUMMON
+		hero.vx = hero.vx * 0.8
+		IF hero.since% = AT_SUMMON_SUMMON_FLOWER THEN summoned
+		IF hero.since% >= TICKS_SUMMON THEN starts S_STAND
+		IF (fresh% AND K_JUMP) AND hero.since% > AT_SUMMON_SUMMON_FLOWER THEN leap 12.6
 	CASE S_LAND
 		hero.vx = hero.vx * 0.86
-		IF hero.since% > 9 OR dir% THEN starts S_STAND
+		IF hero.since% >= TICKS_LAND OR dir% THEN starts S_STAND
 		IF fresh% AND K_JUMP THEN leap 12.6
 	CASE S_JOY
 		hero.vx = hero.vx * 0.8
 		IF hero.since% > 90 AND k% <> 0 THEN starts S_STAND
-	CASE S_AIR, S_FLIP
+	CASE S_AIR, S_TWIRL
 		hero.vx = hero.vx + limit(dir% * most(top, ABS(hero.vx)) - hero.vx, -0.26, 0.26)
 		IF dir% THEN hero.facing% = dir%
 		IF (fresh% AND K_JUMP) AND hero.jumps% < 2 THEN leap 11.4
-		IF (fresh% AND K_CAST) THEN throw
+		IF hero.air_cast% = CL_AIR_CAST THEN
+			hero.air_cast_age% = hero.air_cast_age% + 1
+			IF hero.air_cast_age% = AT_AIR_CAST_PROJECTILE_SPAWN THEN throw CL_AIR_CAST
+			IF hero.air_cast_age% >= TICKS_AIR_CAST THEN hero.air_cast% = 0
+		ELSEIF hero.air_cast% = CL_AIR_CAST_UP THEN
+			hero.air_cast_age% = hero.air_cast_age% + 1
+			IF hero.air_cast_age% = AT_AIR_CAST_UP_PROJECTILE_SPAWN THEN throw CL_AIR_CAST_UP
+			IF hero.air_cast_age% >= TICKS_AIR_CAST_UP THEN hero.air_cast% = 0
+		END IF
+		IF (fresh% AND K_CAST) AND hero.air_cast% = 0 THEN
+			IF k% AND K_UP THEN hero.air_cast% = CL_AIR_CAST_UP ELSE hero.air_cast% = CL_AIR_CAST
+			hero.air_cast_age% = 0
+		END IF
+		IF (fresh% AND K_DASH) AND hero.dashed% = 0 THEN hero.dashed% = 1 : starts S_DASH
 		IF hero.vy < -5 AND (k% AND K_JUMP) = 0 THEN hero.vy = hero.vy + 0.5
 	CASE S_CLIMB
 		hero.vx = 0 : hero.vy = 0 : hero.x = trunk(hero.trunk%).x
-		IF k% AND K_UP THEN hero.y = hero.y - 2.4 : hero.gait = hero.gait + 0.07
-		IF k% AND K_DOWN THEN hero.y = hero.y + 2.8 : hero.gait = hero.gait - 0.07
+		hero.climb_move% = 0
+		IF k% AND K_UP THEN hero.y = hero.y - 2.4 : hero.gait = hero.gait + 2.4 : hero.climb_move% = 1
+		IF k% AND K_DOWN THEN hero.y = hero.y + 2.8 : hero.gait = hero.gait - 2.8 : hero.climb_move% = 1
 		IF hero.y < trunk(hero.trunk%).y + 96 THEN
-			hero.jumps% = 0 : hero.vy = -14.5 : starts S_AIR
+			hero.jumps% = 0 : hero.vy = -14.5 : starts S_AIR : hero.climb_over% = 1
 		ELSEIF fresh% AND K_JUMP THEN
 			hero.jumps% = 0 : IF dir% THEN hero.facing% = dir%
 			hero.vx = 5 * hero.facing% : leap 9
@@ -190,48 +336,83 @@ SUB move_hero(k%)
 
 	IF hero.does% <> S_CLIMB THEN
 		; a trunk within reach is taken hold of
-		IF (k% AND K_UP) AND hero.since% > 10 AND hero.does% < S_ROLL THEN
+		IF (k% AND K_UP) AND hero.since% > 10 AND hero.does% < S_DASH THEN
 			FOR i% = 0 TO TRUNKS
-				IF ABS(trunk(i%).x - hero.x) < 24 AND hero.y > trunk(i%).y + 110 THEN hero.trunk% = i% : hero.y = hero.y - 4 : hero.facing% = 1 : starts S_CLIMB
+				IF ABS(trunk(i%).x - hero.x) < 24 AND hero.y > trunk(i%).y + 110 THEN hero.trunk% = i% : hero.y = hero.y - 4 : hero.facing% = 1 : hero.aloft% = 0 : starts S_CLIMB
 			NEXT
 		END IF
 	END IF
 	IF hero.does% <> S_CLIMB THEN
 		hero.x = limit(hero.x + hero.vx, 60, LENGTH - 60)
-		below = floor_below(hero.x, hero.oy - 14)
-		IF hero.does% = S_AIR OR hero.does% = S_FLIP THEN
-			hero.vy = least(hero.vy + 0.56, 15) : hero.y = hero.y + hero.vy
+		; thorns stop who does not dash through them
+		FOR i% = 0 TO THICKETS
+			IF thorn(i%).broken% = 0 AND ABS(hero.x - thorn(i%).x) < 34 AND hero.y > ground(thorn(i%).x) - thorn(i%).h THEN
+				IF hero.does% = S_DASH AND hero.since% >= AT_DASH_DASH_START THEN
+					break_through i%
+				ELSE
+					IF hero.ox < thorn(i%).x THEN hero.x = thorn(i%).x - 34 ELSE hero.x = thorn(i%).x + 34
+					hero.vx = 0
+				END IF
+			END IF
+		NEXT
+		IF hero.does% = S_AIR OR hero.does% = S_TWIRL THEN hero.aloft% = 1
+		IF hero.aloft% THEN
+			IF hero.does% <> S_DASH OR hero.since% >= AT_DASH_LAND THEN hero.vy = least(hero.vy + 0.56, 15)
+			hero.y = hero.y + hero.vy
 			below = floor_below(hero.x, hero.oy)
 			IF hero.vy > 0 AND hero.y >= below THEN
-				hero.y = below : hero.hit = hero.vy : hero.vy = 0 : hero.jumps% = 0
-				IF hero.hit > 8 THEN starts S_LAND ELSE starts S_STAND
+				hero.y = below : hero.hit = hero.vy : hero.vy = 0 : hero.jumps% = 0 : hero.dashed% = 0 : hero.aloft% = 0
+				IF hero.does% <> S_DASH THEN
+					IF hero.hit > 8 THEN starts S_LAND ELSE starts S_STAND
+				END IF
+				IF hero.hit > 8 AND hero.does% = S_DASH THEN puff_at FX_GROUND_SCUFF, 0, -4, 0
 				drops INT(hero.hit), hero.x, hero.y - 3, hero.vx * 0.3, -1.5, 1.8, hue%
 			END IF
-		ELSEIF below > hero.y + 16 THEN
-			hero.jumps% = 1 : hero.vy = 0 : starts S_AIR
 		ELSE
-			hero.y = below
+			below = floor_below(hero.x, hero.oy - 14)
+			IF below <= hero.y + 16 THEN
+				hero.y = below
+			ELSEIF hero.does% = S_DASH AND hero.since% < AT_DASH_LAND THEN
+				hero.aloft% = 1				; dashes on over the gap
+			ELSE
+				hero.jumps% = 1 : hero.vy = 0 : hero.aloft% = 1
+				IF hero.does% <> S_DASH THEN starts S_AIR
+			END IF
 		END IF
-		hero.gait = hero.gait + ABS(hero.vx) / stride_of(ABS(hero.vx))
+		was = hero.gait : hero.gait = hero.gait + ABS(hero.vx)
+		; running feet kick up the ground
+		cycle = RUN_CYCLE * SIZE
+		IF hero.aloft% = 0 AND hero.does% = S_STAND AND ABS(hero.vx) > 4.6 THEN
+			IF INT((hero.gait / cycle - RUN_FOOT) * 2) <> INT((was / cycle - RUN_FOOT) * 2) THEN puff_at FX_GROUND_SCUFF, -14, -3, 0
+		END IF
 	END IF
+	play_tracks
 END SUB
 
-; how long one step is, at that speed
-FUNCTION stride_of(v) : stride_of = 40 + 62 * limit((v - 3) / 3.6, 0, 1) : END FUNCTION
+; whether an orb is still shut in a bud
+FUNCTION shut(i%) AS INTEGER
+	DIM b%
+	shut = 0
+	FOR b% = 0 TO BUDS
+		IF bud(b%).orb% = i% AND bud(b%).opened% = 0 THEN shut = 1
+	NEXT
+END FUNCTION
 
 SUB tick(k%)
 	SHARED ticks%, hero, collected%, hue%, splats_made%, finale%
-	DIM i%, j%, y
+	DIM i%, j%, y, b%, o%, f
 	ticks% = ticks% + 1
 	move_hero k%
 	; what is touched is collected, and its colour spreads
 	FOR i% = 0 TO ORBS
 		IF orb(i%).got% = 0 AND ABS(orb(i%).x - hero.x) < 52 AND hero.y - 190 < orb(i%).y AND hero.y + 40 > orb(i%).y THEN
-			orb(i%).got% = ticks% : hue% = i% : collected% = collected% + 1
-			spread orb(i%).x, orb(i%).y, 760 : drops 36, orb(i%).x, orb(i%).y, 0, -1, 5, i%
-			IF collected% = ORBS + 1 THEN
-				finale% = ticks% : IF hero.does% <> S_CLIMB THEN starts S_JOY
-				FOR j% = 0 TO 12 : spread j% * 640, 480, 900 : NEXT
+			IF shut(i%) = 0 THEN
+				orb(i%).got% = ticks% : hue% = i% : collected% = collected% + 1
+				spread orb(i%).x, orb(i%).y, 760 : drops 36, orb(i%).x, orb(i%).y, 0, -1, 5, i%
+				IF collected% = ORBS + 1 THEN
+					finale% = ticks% : IF hero.does% <> S_CLIMB THEN starts S_JOY
+					FOR j% = 0 TO 12 : spread j% * 640, 480, 900 : NEXT
+				END IF
 			END IF
 		END IF
 	NEXT
@@ -240,14 +421,39 @@ SUB tick(k%)
 	NEXT
 	FOR i% = 0 TO GLOBS
 		IF thrown(i%).live% THEN
-			thrown(i%).vy = thrown(i%).vy + 0.32 : y = thrown(i%).y
+			thrown(i%).age% = thrown(i%).age% + 1
+			IF thrown(i%).age% > FLY THEN thrown(i%).vy = thrown(i%).vy + 0.32
+			y = thrown(i%).y
 			thrown(i%).x = thrown(i%).x + thrown(i%).vx : thrown(i%).y = y + thrown(i%).vy
 			IF ticks% MOD 2 = 0 THEN drops 1, thrown(i%).x, thrown(i%).y, thrown(i%).vx * 0.3, 0, 0.7, thrown(i%).hue%
-			IF thrown(i%).vy > 0 AND thrown(i%).y >= floor_below(limit(thrown(i%).x, 0, LENGTH), y) THEN
+			; a bud that is hit opens
+			FOR b% = 0 TO BUDS
+				IF bud(b%).opened% = 0 AND ABS(thrown(i%).x - bud(b%).x) < 46 AND ABS(thrown(i%).y - bud(b%).y) < 52 THEN
+					bud(b%).opened% = ticks% : thrown(i%).live% = 0
+					spread bud(b%).x, bud(b%).y + 80, 560 : drops 40, bud(b%).x, bud(b%).y, 0, -1, 5, bud(b%).orb%
+				END IF
+			NEXT
+			IF thrown(i%).live% AND thrown(i%).y >= floor_below(limit(thrown(i%).x, 0, LENGTH), y) THEN
 				thrown(i%).live% = 0 : j% = splats_made% MOD (SPLATS + 1) : splats_made% = splats_made% + 1
 				splat(j%) = thrown(i%) : splat(j%).y = floor_below(limit(thrown(i%).x, 0, LENGTH), y)
 				spread thrown(i%).x, splat(j%).y - 60, 210 : drops 22, thrown(i%).x, splat(j%).y - 4, thrown(i%).vx * 0.15, -3, 3.4, thrown(i%).hue%
 			END IF
+		END IF
+	NEXT
+	; an orb that was in an open bud falls, until it floats above what is below
+	FOR b% = 0 TO BUDS
+		o% = bud(b%).orb%
+		IF bud(b%).opened% AND orb(o%).got% = 0 THEN
+			f = floor_below(orb(o%).x, orb(o%).y) - 64
+			IF orb(o%).y < f THEN
+				bud(b%).vy = least(bud(b%).vy + 0.3, 9) : orb(o%).y = least(orb(o%).y + bud(b%).vy, f)
+			END IF
+		END IF
+	NEXT
+	; a flower grows for two and a half seconds, fast at first
+	FOR i% = 0 TO SEEDS
+		IF sprout(i%).woke% THEN
+			f = limit((ticks% - sprout(i%).woke%) / 150, 0, 1) : sprout(i%).h = most(1, sprout(i%).high * f * (2 - f))
 		END IF
 	NEXT
 	FOR i% = 0 TO MOTES
@@ -280,6 +486,13 @@ SUB begin_world
 	FOR i% = 0 TO LEDGES : READ ledge(i%).x, ledge(i%).y, ledge(i%).w : NEXT
 	FOR i% = 0 TO TRUNKS : READ trunk(i%).x, h : trunk(i%).y = ground(trunk(i%).x) - h : trunk(i%).w = h : NEXT
 	FOR i% = 0 TO ORBS : READ orb(i%).x, h : orb(i%).y = ground(orb(i%).x) - h : NEXT
+	FOR i% = 0 TO THICKETS : READ thorn(i%).x, thorn(i%).h : NEXT
+	FOR i% = 0 TO BUDS : READ bud(i%).x, bud(i%).y, bud(i%).orb% : orb(bud(i%).orb%).x = bud(i%).x : orb(bud(i%).orb%).y = bud(i%).y + 16 : NEXT
+	FOR i% = 0 TO SEEDS : READ sprout(i%).x, sprout(i%).high : NEXT
+	RESTORE tracks_at
+	FOR i% = 0 TO TRACKS
+		READ track_clip%(i%), track_tick%(i%), track_fx%(i%), track_x(i%), track_y(i%), track_world%(i%), track_ground%(i%)
+	NEXT
 	; the woods: every colour has a part of the forest, the parts overlap
 	FOR i% = 0 TO TREES
 		woods(i%).x = (i% + 0.15 + 0.7 * chance()) * (LENGTH + 300) / (TREES + 1) - 100
@@ -300,11 +513,18 @@ terrain:
 	; trunks that can be climbed: x, height
 	DATA 2060, 320, 4400, 340, 6040, 330, 7300, 300
 	; what is collected: x, above the ground
-	DATA 760, 92, 1700, 330, 2210, 372, 3280, 190, 4080, 270, 6190, 408, 7130, 110
+	DATA 760, 92, 1700, 330, 2210, 372, 3280, 190, 4080, 270, 6190, 408, 7180, 420
+	; thorns: x, height
+	DATA 2440, 300, 5600, 300
+	; buds: x, y, the orb inside
+	DATA 5060, 140, 4
+	; seeds: x, how high the flower grows
+	DATA 7180, 250
+INCLUDE 'art/tracks.gbas'
 END SUB
 
 ; a visitor who plays by itself: where it is, what is pressed there and for how long
-CONST CUES = 30
+CONST CUES = 35
 DIM cue_x(CUES), cue_keys%(CUES), cue_ticks%(CUES)
 DIM SHARED cue%, cue_left%
 
@@ -315,17 +535,20 @@ SUB begin_visit
 	FOR i% = 0 TO CUES : READ cue_x(i%), cue_keys%(i%), cue_ticks%(i%) : NEXT
 	EXIT SUB
 visit:	; x, keys, ticks: at x the keys are held for that long, otherwise it walks on
-	DATA 260, 2, 60,  420, 34, 60,  700, 50, 26,  980, 66, 1,  1060, 18, 20,  1110, 18, 20,  1285, 18, 22,  1530, 18, 20
-	DATA 1590, 18, 20,  1680, 18, 20,  1990, 6, 230,  2340, 130, 2,  2600, 66, 1,  2610, 34, 50,  2740, 42, 30,  3000, 10, 40
-	DATA 3230, 18, 20,  3400, 18, 18,  3440, 18, 22,  3630, 18, 22,  3900, 18, 22,  4330, 6, 240,  4500, 66, 1,  4850, 18, 22
-	DATA 5030, 18, 22,  5280, 18, 22,  5700, 34, 30,  5990, 6, 240,  6390, 18, 22,  6860, 18, 18,  6890, 18, 18
+	DATA 260, 2, 60,  380, 256, 1,  420, 34, 60,  700, 50, 26,  980, 66, 1,  1060, 18, 20,  1110, 18, 20,  1285, 18, 22
+	DATA 1530, 18, 20,  1590, 18, 20,  1680, 18, 20,  1990, 6, 230,  2340, 130, 2,  2600, 66, 1,  2610, 34, 50,  2740, 42, 30
+	DATA 3000, 10, 40,  3230, 18, 20,  3400, 18, 18,  3440, 18, 22,  3630, 18, 22,  3900, 18, 22,  4330, 6, 240,  4500, 66, 1
+	DATA 4697, 68, 22,  4850, 18, 22,  5030, 18, 22,  5280, 18, 22,  5470, 130, 2,  5700, 34, 30,  5990, 6, 240,  6390, 18, 22
+	DATA 6860, 18, 18,  6890, 18, 18,  7165, 256, 1,  7166, 0, 260
 END SUB
 
 FUNCTION visitor AS INTEGER
-	SHARED hero, cue%, cue_left%, collected%
+	SHARED hero, cue%, cue_left%, collected%, finale%
 	DIM k%
 	k% = K_RIGHT
-	IF cue_left% > 0 THEN
+	IF finale% THEN
+		k% = 0					; it stays on the blossom and is glad
+	ELSEIF cue_left% > 0 THEN
 		k% = cue_keys%(cue% - 1) : cue_left% = cue_left% - 1
 	ELSEIF cue% <= CUES THEN
 		IF hero.x >= cue_x(cue%) THEN cue_left% = cue_ticks%(cue%) : cue% = cue% + 1

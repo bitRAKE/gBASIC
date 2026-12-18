@@ -1,0 +1,4342 @@
+{
+  "version": 1,
+  "character": "Forrest",
+  "coordinates": {
+    "origin": "top_left",
+    "units": "pixels",
+    "x": "right",
+    "y": "down",
+    "rect": [
+      "x",
+      "y",
+      "width",
+      "height"
+    ],
+    "pivot": "relative_to_rect",
+    "root": "ground_reference",
+    "sample": "linear_without_mipmaps",
+    "mirror": "reflect_draw_space_and_offsets_about_root"
+  },
+  "motion": "in_place",
+  "textures": {
+    "character": {
+      "image": "forrest-character.png",
+      "size": [
+        2048,
+        4096
+      ],
+      "edgeExtrusion": 4,
+      "alpha": "straight"
+    },
+    "effects": {
+      "image": "forrest-effects.png",
+      "size": [
+        512,
+        512
+      ],
+      "edgeExtrusion": 4,
+      "alpha": "straight"
+    }
+  },
+  "frames": {
+    "emotion_neutral": {
+      "rect": [
+        1310,
+        514,
+        122,
+        238
+      ],
+      "pivot": [
+        62,
+        237
+      ]
+    },
+    "emotion_curious": {
+      "rect": [
+        134,
+        1008,
+        121,
+        236
+      ],
+      "pivot": [
+        67,
+        234
+      ]
+    },
+    "emotion_surprised": {
+      "rect": [
+        1178,
+        264,
+        158,
+        240
+      ],
+      "pivot": [
+        81,
+        238
+      ]
+    },
+    "emotion_worried": {
+      "rect": [
+        904,
+        1008,
+        118,
+        235
+      ],
+      "pivot": [
+        52,
+        234
+      ]
+    },
+    "emotion_afraid": {
+      "rect": [
+        4,
+        1008,
+        122,
+        236
+      ],
+      "pivot": [
+        76,
+        234
+      ]
+    },
+    "emotion_sad": {
+      "rect": [
+        182,
+        1252,
+        126,
+        233
+      ],
+      "pivot": [
+        50,
+        231
+      ]
+    },
+    "emotion_determined": {
+      "rect": [
+        1452,
+        1008,
+        151,
+        234
+      ],
+      "pivot": [
+        81,
+        233
+      ]
+    },
+    "emotion_relieved": {
+      "rect": [
+        718,
+        514,
+        142,
+        239
+      ],
+      "pivot": [
+        62,
+        238
+      ]
+    },
+    "stance_relaxed": {
+      "rect": [
+        392,
+        1008,
+        115,
+        236
+      ],
+      "pivot": [
+        62,
+        234
+      ]
+    },
+    "stance_tense": {
+      "rect": [
+        1227,
+        1252,
+        146,
+        224
+      ],
+      "pivot": [
+        66,
+        222
+      ]
+    },
+    "stance_confident": {
+      "rect": [
+        1830,
+        514,
+        122,
+        238
+      ],
+      "pivot": [
+        58,
+        236
+      ]
+    },
+    "stance_joyful": {
+      "rect": [
+        1550,
+        762,
+        189,
+        236
+      ],
+      "pivot": [
+        98,
+        234
+      ]
+    },
+    "gesture_point": {
+      "rect": [
+        868,
+        514,
+        169,
+        238
+      ],
+      "pivot": [
+        57,
+        236
+      ]
+    },
+    "gesture_present": {
+      "rect": [
+        525,
+        514,
+        185,
+        239
+      ],
+      "pivot": [
+        86,
+        238
+      ]
+    },
+    "gesture_ready": {
+      "rect": [
+        255,
+        762,
+        110,
+        238
+      ],
+      "pivot": [
+        60,
+        236
+      ]
+    },
+    "gesture_shy": {
+      "rect": [
+        133,
+        762,
+        114,
+        238
+      ],
+      "pivot": [
+        58,
+        236
+      ]
+    },
+    "summon_prepare": {
+      "rect": [
+        900,
+        762,
+        123,
+        237
+      ],
+      "pivot": [
+        62,
+        235
+      ]
+    },
+    "summon_gather": {
+      "rect": [
+        1747,
+        762,
+        142,
+        236
+      ],
+      "pivot": [
+        70,
+        234
+      ]
+    },
+    "summon_form": {
+      "rect": [
+        1030,
+        1008,
+        117,
+        235
+      ],
+      "pivot": [
+        61,
+        234
+      ]
+    },
+    "summon_bloom": {
+      "rect": [
+        1155,
+        1008,
+        114,
+        235
+      ],
+      "pivot": [
+        62,
+        234
+      ]
+    },
+    "cast_anticipate": {
+      "rect": [
+        680,
+        1722,
+        162,
+        209
+      ],
+      "pivot": [
+        77,
+        207
+      ]
+    },
+    "cast_charge": {
+      "rect": [
+        507,
+        1722,
+        165,
+        209
+      ],
+      "pivot": [
+        81,
+        207
+      ]
+    },
+    "cast_release": {
+      "rect": [
+        325,
+        1722,
+        174,
+        209
+      ],
+      "pivot": [
+        79,
+        207
+      ]
+    },
+    "cast_followthrough": {
+      "rect": [
+        850,
+        1722,
+        185,
+        207
+      ],
+      "pivot": [
+        82,
+        206
+      ]
+    },
+    "twirl_compress": {
+      "rect": [
+        1043,
+        1722,
+        145,
+        205
+      ],
+      "pivot": [
+        69,
+        203
+      ]
+    },
+    "twirl_launch": {
+      "rect": [
+        1503,
+        1493,
+        170,
+        218
+      ],
+      "pivot": [
+        74,
+        237
+      ]
+    },
+    "twirl_apex": {
+      "rect": [
+        923,
+        1493,
+        201,
+        218
+      ],
+      "pivot": [
+        94,
+        250
+      ]
+    },
+    "twirl_land": {
+      "rect": [
+        680,
+        1252,
+        173,
+        228
+      ],
+      "pivot": [
+        94,
+        226
+      ]
+    },
+    "dash_anticipate": {
+      "rect": [
+        170,
+        1722,
+        147,
+        212
+      ],
+      "pivot": [
+        48,
+        210
+      ]
+    },
+    "dash_accelerate": {
+      "rect": [
+        1196,
+        1722,
+        201,
+        202
+      ],
+      "pivot": [
+        48,
+        201
+      ]
+    },
+    "dash_travel": {
+      "rect": [
+        1405,
+        1722,
+        272,
+        185
+      ],
+      "pivot": [
+        131,
+        206
+      ]
+    },
+    "dash_recover": {
+      "rect": [
+        4,
+        1722,
+        158,
+        212
+      ],
+      "pivot": [
+        106,
+        210
+      ]
+    },
+    "idle_neutral": {
+      "rect": [
+        4,
+        762,
+        121,
+        238
+      ],
+      "pivot": [
+        61,
+        237
+      ]
+    },
+    "idle_01": {
+      "rect": [
+        135,
+        514,
+        122,
+        240
+      ],
+      "pivot": [
+        61,
+        239
+      ]
+    },
+    "idle_02": {
+      "rect": [
+        881,
+        264,
+        122,
+        241
+      ],
+      "pivot": [
+        61,
+        240
+      ]
+    },
+    "idle_03": {
+      "rect": [
+        4,
+        264,
+        124,
+        242
+      ],
+      "pivot": [
+        62,
+        241
+      ]
+    },
+    "idle_inhale": {
+      "rect": [
+        136,
+        264,
+        124,
+        242
+      ],
+      "pivot": [
+        62,
+        241
+      ]
+    },
+    "idle_05": {
+      "rect": [
+        1843,
+        4,
+        125,
+        242
+      ],
+      "pivot": [
+        63,
+        241
+      ]
+    },
+    "idle_06": {
+      "rect": [
+        748,
+        264,
+        125,
+        241
+      ],
+      "pivot": [
+        63,
+        240
+      ]
+    },
+    "idle_07": {
+      "rect": [
+        1498,
+        264,
+        126,
+        240
+      ],
+      "pivot": [
+        64,
+        239
+      ]
+    },
+    "idle_08": {
+      "rect": [
+        1045,
+        514,
+        125,
+        238
+      ],
+      "pivot": [
+        64,
+        237
+      ]
+    },
+    "idle_09": {
+      "rect": [
+        373,
+        762,
+        124,
+        237
+      ],
+      "pivot": [
+        64,
+        236
+      ]
+    },
+    "idle_10": {
+      "rect": [
+        1897,
+        762,
+        123,
+        236
+      ],
+      "pivot": [
+        63,
+        235
+      ]
+    },
+    "idle_11": {
+      "rect": [
+        515,
+        1008,
+        122,
+        235
+      ],
+      "pivot": [
+        63,
+        234
+      ]
+    },
+    "idle_exhale": {
+      "rect": [
+        645,
+        1008,
+        122,
+        235
+      ],
+      "pivot": [
+        63,
+        234
+      ]
+    },
+    "idle_13": {
+      "rect": [
+        775,
+        1008,
+        121,
+        235
+      ],
+      "pivot": [
+        62,
+        234
+      ]
+    },
+    "idle_14": {
+      "rect": [
+        263,
+        1008,
+        121,
+        236
+      ],
+      "pivot": [
+        62,
+        235
+      ]
+    },
+    "idle_15": {
+      "rect": [
+        1421,
+        762,
+        121,
+        237
+      ],
+      "pivot": [
+        61,
+        236
+      ]
+    },
+    "idle_sway_00": {
+      "rect": [
+        1440,
+        514,
+        122,
+        238
+      ],
+      "pivot": [
+        62,
+        237
+      ]
+    },
+    "idle_sway_01": {
+      "rect": [
+        1896,
+        264,
+        123,
+        240
+      ],
+      "pivot": [
+        61,
+        239
+      ]
+    },
+    "idle_sway_02": {
+      "rect": [
+        1632,
+        264,
+        124,
+        240
+      ],
+      "pivot": [
+        61,
+        239
+      ]
+    },
+    "idle_sway_03": {
+      "rect": [
+        1764,
+        264,
+        124,
+        240
+      ],
+      "pivot": [
+        60,
+        239
+      ]
+    },
+    "idle_sway": {
+      "rect": [
+        1178,
+        514,
+        124,
+        238
+      ],
+      "pivot": [
+        60,
+        237
+      ]
+    },
+    "idle_sway_05": {
+      "rect": [
+        505,
+        762,
+        124,
+        237
+      ],
+      "pivot": [
+        60,
+        236
+      ]
+    },
+    "idle_sway_06": {
+      "rect": [
+        637,
+        762,
+        124,
+        237
+      ],
+      "pivot": [
+        61,
+        236
+      ]
+    },
+    "idle_sway_07": {
+      "rect": [
+        769,
+        762,
+        123,
+        237
+      ],
+      "pivot": [
+        61,
+        236
+      ]
+    },
+    "idle_sway_08": {
+      "rect": [
+        1570,
+        514,
+        122,
+        238
+      ],
+      "pivot": [
+        62,
+        237
+      ]
+    },
+    "idle_sway_09": {
+      "rect": [
+        4,
+        514,
+        123,
+        240
+      ],
+      "pivot": [
+        64,
+        239
+      ]
+    },
+    "idle_sway_10": {
+      "rect": [
+        265,
+        514,
+        122,
+        240
+      ],
+      "pivot": [
+        64,
+        239
+      ]
+    },
+    "idle_sway_11": {
+      "rect": [
+        395,
+        514,
+        122,
+        240
+      ],
+      "pivot": [
+        65,
+        239
+      ]
+    },
+    "idle_sway_opposite": {
+      "rect": [
+        1700,
+        514,
+        122,
+        238
+      ],
+      "pivot": [
+        65,
+        237
+      ]
+    },
+    "idle_sway_13": {
+      "rect": [
+        1031,
+        762,
+        122,
+        237
+      ],
+      "pivot": [
+        65,
+        236
+      ]
+    },
+    "idle_sway_14": {
+      "rect": [
+        1161,
+        762,
+        122,
+        237
+      ],
+      "pivot": [
+        64,
+        236
+      ]
+    },
+    "idle_sway_15": {
+      "rect": [
+        1291,
+        762,
+        122,
+        237
+      ],
+      "pivot": [
+        63,
+        236
+      ]
+    },
+    "walk_contact_a": {
+      "rect": [
+        1499,
+        4,
+        171,
+        244
+      ],
+      "pivot": [
+        99,
+        240
+      ]
+    },
+    "walk_01": {
+      "rect": [
+        268,
+        264,
+        163,
+        241
+      ],
+      "pivot": [
+        97,
+        237
+      ]
+    },
+    "walk_down_a": {
+      "rect": [
+        1011,
+        264,
+        159,
+        240
+      ],
+      "pivot": [
+        95,
+        236
+      ]
+    },
+    "walk_03": {
+      "rect": [
+        1678,
+        4,
+        157,
+        242
+      ],
+      "pivot": [
+        95,
+        238
+      ]
+    },
+    "walk_pass_a": {
+      "rect": [
+        1018,
+        4,
+        152,
+        246
+      ],
+      "pivot": [
+        95,
+        242
+      ]
+    },
+    "walk_05": {
+      "rect": [
+        697,
+        4,
+        147,
+        248
+      ],
+      "pivot": [
+        94,
+        244
+      ]
+    },
+    "walk_up_a": {
+      "rect": [
+        4,
+        4,
+        152,
+        252
+      ],
+      "pivot": [
+        92,
+        246
+      ]
+    },
+    "walk_07": {
+      "rect": [
+        529,
+        4,
+        160,
+        249
+      ],
+      "pivot": [
+        90,
+        244
+      ]
+    },
+    "walk_contact_b": {
+      "rect": [
+        1178,
+        4,
+        153,
+        245
+      ],
+      "pivot": [
+        87,
+        240
+      ]
+    },
+    "walk_09": {
+      "rect": [
+        594,
+        264,
+        146,
+        241
+      ],
+      "pivot": [
+        86,
+        237
+      ]
+    },
+    "walk_down_b": {
+      "rect": [
+        1344,
+        264,
+        146,
+        240
+      ],
+      "pivot": [
+        87,
+        236
+      ]
+    },
+    "walk_11": {
+      "rect": [
+        439,
+        264,
+        147,
+        241
+      ],
+      "pivot": [
+        90,
+        238
+      ]
+    },
+    "walk_pass_b": {
+      "rect": [
+        1339,
+        4,
+        152,
+        245
+      ],
+      "pivot": [
+        95,
+        242
+      ]
+    },
+    "walk_13": {
+      "rect": [
+        852,
+        4,
+        158,
+        247
+      ],
+      "pivot": [
+        100,
+        244
+      ]
+    },
+    "walk_up_b": {
+      "rect": [
+        164,
+        4,
+        170,
+        251
+      ],
+      "pivot": [
+        103,
+        246
+      ]
+    },
+    "walk_15": {
+      "rect": [
+        342,
+        4,
+        179,
+        249
+      ],
+      "pivot": [
+        102,
+        244
+      ]
+    },
+    "run_contact_b": {
+      "rect": [
+        861,
+        1252,
+        182,
+        224
+      ],
+      "pivot": [
+        98,
+        221
+      ]
+    },
+    "run_01": {
+      "rect": [
+        181,
+        1493,
+        181,
+        220
+      ],
+      "pivot": [
+        93,
+        216
+      ]
+    },
+    "run_recovery_b": {
+      "rect": [
+        370,
+        1493,
+        180,
+        219
+      ],
+      "pivot": [
+        91,
+        215
+      ]
+    },
+    "run_03": {
+      "rect": [
+        1381,
+        1252,
+        177,
+        222
+      ],
+      "pivot": [
+        92,
+        218
+      ]
+    },
+    "run_push": {
+      "rect": [
+        316,
+        1252,
+        174,
+        229
+      ],
+      "pivot": [
+        93,
+        224
+      ]
+    },
+    "run_05": {
+      "rect": [
+        4,
+        1252,
+        170,
+        233
+      ],
+      "pivot": [
+        94,
+        229
+      ]
+    },
+    "run_flight": {
+      "rect": [
+        1277,
+        1008,
+        167,
+        234
+      ],
+      "pivot": [
+        92,
+        230
+      ]
+    },
+    "run_07": {
+      "rect": [
+        4,
+        1493,
+        169,
+        221
+      ],
+      "pivot": [
+        88,
+        227
+      ]
+    },
+    "run_contact": {
+      "rect": [
+        1051,
+        1252,
+        168,
+        224
+      ],
+      "pivot": [
+        84,
+        221
+      ]
+    },
+    "run_09": {
+      "rect": [
+        745,
+        1493,
+        170,
+        219
+      ],
+      "pivot": [
+        82,
+        216
+      ]
+    },
+    "run_recovery": {
+      "rect": [
+        1324,
+        1493,
+        171,
+        218
+      ],
+      "pivot": [
+        82,
+        215
+      ]
+    },
+    "run_11": {
+      "rect": [
+        1765,
+        1252,
+        171,
+        221
+      ],
+      "pivot": [
+        86,
+        218
+      ]
+    },
+    "run_push_b": {
+      "rect": [
+        498,
+        1252,
+        174,
+        229
+      ],
+      "pivot": [
+        93,
+        224
+      ]
+    },
+    "run_13": {
+      "rect": [
+        1805,
+        1008,
+        177,
+        233
+      ],
+      "pivot": [
+        101,
+        229
+      ]
+    },
+    "run_flight_b": {
+      "rect": [
+        1611,
+        1008,
+        186,
+        233
+      ],
+      "pivot": [
+        105,
+        230
+      ]
+    },
+    "run_15": {
+      "rect": [
+        1566,
+        1252,
+        191,
+        221
+      ],
+      "pivot": [
+        103,
+        227
+      ]
+    },
+    "twirl_left_profile": {
+      "rect": [
+        1859,
+        1493,
+        164,
+        218
+      ],
+      "pivot": [
+        79,
+        243
+      ]
+    },
+    "twirl_left_back": {
+      "rect": [
+        558,
+        1493,
+        179,
+        219
+      ],
+      "pivot": [
+        76,
+        250
+      ]
+    },
+    "twirl_back": {
+      "rect": [
+        1132,
+        1493,
+        184,
+        218
+      ],
+      "pivot": [
+        86,
+        253
+      ]
+    },
+    "twirl_right_three_quarter": {
+      "rect": [
+        1681,
+        1493,
+        170,
+        218
+      ],
+      "pivot": [
+        88,
+        254
+      ]
+    },
+    "jump_takeoff": {
+      "rect": [
+        1597,
+        2321,
+        171,
+        214
+      ],
+      "pivot": [
+        86,
+        213
+      ]
+    },
+    "jump_rise": {
+      "rect": [
+        1414,
+        2321,
+        175,
+        216
+      ],
+      "pivot": [
+        87,
+        230
+      ]
+    },
+    "jump_top": {
+      "rect": [
+        146,
+        2557,
+        177,
+        203
+      ],
+      "pivot": [
+        107,
+        227
+      ]
+    },
+    "jump_fall": {
+      "rect": [
+        460,
+        2052,
+        176,
+        243
+      ],
+      "pivot": [
+        97,
+        248
+      ]
+    },
+    "land_hard_impact": {
+      "rect": [
+        660,
+        2557,
+        187,
+        182
+      ],
+      "pivot": [
+        99,
+        181
+      ]
+    },
+    "land_impact": {
+      "rect": [
+        331,
+        2557,
+        174,
+        199
+      ],
+      "pivot": [
+        98,
+        198
+      ]
+    },
+    "land_rebound": {
+      "rect": [
+        878,
+        2321,
+        154,
+        222
+      ],
+      "pivot": [
+        91,
+        220
+      ]
+    },
+    "land_recover": {
+      "rect": [
+        1070,
+        2052,
+        140,
+        235
+      ],
+      "pivot": [
+        81,
+        233
+      ]
+    },
+    "slide_drop": {
+      "rect": [
+        1009,
+        2557,
+        163,
+        154
+      ],
+      "pivot": [
+        87,
+        152
+      ]
+    },
+    "slide_hold": {
+      "rect": [
+        1180,
+        2557,
+        198,
+        143
+      ],
+      "pivot": [
+        104,
+        141
+      ]
+    },
+    "slide_rise": {
+      "rect": [
+        855,
+        2557,
+        146,
+        159
+      ],
+      "pivot": [
+        85,
+        158
+      ]
+    },
+    "cast_up_anticipate": {
+      "rect": [
+        4,
+        2321,
+        171,
+        228
+      ],
+      "pivot": [
+        87,
+        227
+      ]
+    },
+    "cast_up_charge": {
+      "rect": [
+        183,
+        2321,
+        164,
+        228
+      ],
+      "pivot": [
+        93,
+        227
+      ]
+    },
+    "cast_up_release": {
+      "rect": [
+        684,
+        2321,
+        186,
+        226
+      ],
+      "pivot": [
+        100,
+        225
+      ]
+    },
+    "cast_up_followthrough": {
+      "rect": [
+        489,
+        2321,
+        187,
+        226
+      ],
+      "pivot": [
+        103,
+        225
+      ]
+    },
+    "air_cast_anticipate": {
+      "rect": [
+        1430,
+        2052,
+        165,
+        234
+      ],
+      "pivot": [
+        97,
+        242
+      ]
+    },
+    "air_cast_release": {
+      "rect": [
+        1185,
+        2321,
+        221,
+        217
+      ],
+      "pivot": [
+        115,
+        237
+      ]
+    },
+    "air_cast_up_anticipate": {
+      "rect": [
+        1744,
+        2052,
+        173,
+        231
+      ],
+      "pivot": [
+        89,
+        242
+      ]
+    },
+    "air_cast_up_release": {
+      "rect": [
+        1218,
+        2052,
+        204,
+        234
+      ],
+      "pivot": [
+        106,
+        242
+      ]
+    },
+    "climb_hold": {
+      "rect": [
+        513,
+        2557,
+        139,
+        193
+      ],
+      "pivot": [
+        70,
+        209
+      ]
+    },
+    "climb_over_reach": {
+      "rect": [
+        4,
+        2052,
+        146,
+        261
+      ],
+      "pivot": [
+        70,
+        252
+      ]
+    },
+    "climb_over_pull": {
+      "rect": [
+        782,
+        2052,
+        146,
+        241
+      ],
+      "pivot": [
+        66,
+        232
+      ]
+    },
+    "climb_over_knee": {
+      "rect": [
+        158,
+        2052,
+        160,
+        248
+      ],
+      "pivot": [
+        74,
+        241
+      ]
+    },
+    "climb_over_stand": {
+      "rect": [
+        644,
+        2052,
+        130,
+        242
+      ],
+      "pivot": [
+        67,
+        240
+      ]
+    },
+    "crawl_01": {
+      "rect": [
+        1386,
+        2557,
+        217,
+        133
+      ],
+      "pivot": [
+        108,
+        130
+      ]
+    },
+    "crawl_02": {
+      "rect": [
+        4,
+        2774,
+        214,
+        129
+      ],
+      "pivot": [
+        110,
+        126
+      ]
+    },
+    "crawl_03": {
+      "rect": [
+        226,
+        2774,
+        219,
+        128
+      ],
+      "pivot": [
+        107,
+        125
+      ]
+    },
+    "crawl_04": {
+      "rect": [
+        1128,
+        2774,
+        220,
+        125
+      ],
+      "pivot": [
+        113,
+        123
+      ]
+    },
+    "crawl_05": {
+      "rect": [
+        1611,
+        2557,
+        215,
+        131
+      ],
+      "pivot": [
+        106,
+        128
+      ]
+    },
+    "crawl_06": {
+      "rect": [
+        453,
+        2774,
+        216,
+        127
+      ],
+      "pivot": [
+        109,
+        124
+      ]
+    },
+    "crawl_07": {
+      "rect": [
+        903,
+        2774,
+        217,
+        126
+      ],
+      "pivot": [
+        116,
+        123
+      ]
+    },
+    "crawl_08": {
+      "rect": [
+        677,
+        2774,
+        218,
+        126
+      ],
+      "pivot": [
+        117,
+        123
+      ]
+    },
+    "climb_01": {
+      "rect": [
+        936,
+        2052,
+        126,
+        239
+      ],
+      "pivot": [
+        65,
+        238
+      ]
+    },
+    "climb_02": {
+      "rect": [
+        355,
+        2321,
+        126,
+        228
+      ],
+      "pivot": [
+        64,
+        239
+      ]
+    },
+    "climb_03": {
+      "rect": [
+        1040,
+        2321,
+        137,
+        220
+      ],
+      "pivot": [
+        63,
+        239
+      ]
+    },
+    "climb_04": {
+      "rect": [
+        1603,
+        2052,
+        133,
+        233
+      ],
+      "pivot": [
+        62,
+        238
+      ]
+    },
+    "climb_05": {
+      "rect": [
+        326,
+        2052,
+        126,
+        245
+      ],
+      "pivot": [
+        64,
+        232
+      ]
+    },
+    "climb_06": {
+      "rect": [
+        1914,
+        2321,
+        123,
+        208
+      ],
+      "pivot": [
+        64,
+        232
+      ]
+    },
+    "climb_07": {
+      "rect": [
+        4,
+        2557,
+        134,
+        209
+      ],
+      "pivot": [
+        72,
+        233
+      ]
+    },
+    "climb_08": {
+      "rect": [
+        1776,
+        2321,
+        130,
+        211
+      ],
+      "pivot": [
+        67,
+        232
+      ]
+    }
+  },
+  "clips": {
+    "emotion_neutral": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_neutral",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "emotion_curious": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_curious",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "emotion_surprised": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_surprised",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "emotion_worried": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_worried",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "emotion_afraid": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_afraid",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "emotion_sad": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_sad",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "emotion_determined": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_determined",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "emotion_relieved": {
+      "category": "Expression",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "emotion_relieved",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "stance_relaxed": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "stance_relaxed",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "stance_tense": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "stance_tense",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "stance_confident": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "stance_confident",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "stance_joyful": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "stance_joyful",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "gesture_point": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "gesture_point",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "gesture_present": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "gesture_present",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "gesture_ready": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "gesture_ready",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "gesture_shy": {
+      "category": "Gesture",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "gesture_shy",
+          "durationMs": 580
+        }
+      ],
+      "durationMs": 580
+    },
+    "idle": {
+      "category": "Locomotion",
+      "facing": "front_three_quarter",
+      "loop": true,
+      "steps": [
+        {
+          "frame": "idle_neutral",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_01",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_02",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_03",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_inhale",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_05",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_06",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_07",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_08",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_09",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_10",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_11",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_exhale",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_13",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_14",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_15",
+          "durationMs": 105,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        }
+      ],
+      "durationMs": 1680
+    },
+    "idle_sway": {
+      "category": "Locomotion",
+      "facing": "front_three_quarter",
+      "loop": true,
+      "steps": [
+        {
+          "frame": "idle_sway_00",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_01",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_02",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_03",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_05",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_06",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_07",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_08",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_09",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_10",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_11",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_opposite",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_13",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_14",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "idle_sway_15",
+          "durationMs": 88,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        }
+      ],
+      "durationMs": 1408
+    },
+    "walk": {
+      "category": "Locomotion",
+      "facing": "right",
+      "loop": true,
+      "steps": [
+        {
+          "frame": "walk_contact_a",
+          "durationMs": 70,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "events": [
+            {
+              "name": "footstep",
+              "side": "near"
+            }
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              39.0,
+              0
+            ],
+            "far": [
+              -24.2,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_01",
+          "durationMs": 70,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              31.6,
+              0
+            ],
+            "far": [
+              -31.6,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_down_a",
+          "durationMs": 70,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              24.2,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_03",
+          "durationMs": 70,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              16.8,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_pass_a",
+          "durationMs": 70,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              9.4,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_05",
+          "durationMs": 70,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              2.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_up_a",
+          "durationMs": 70,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              -5.4,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_07",
+          "durationMs": 70,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              -12.8,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_contact_b",
+          "durationMs": 70,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "events": [
+            {
+              "name": "footstep",
+              "side": "far"
+            }
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              -20.2,
+              0
+            ],
+            "far": [
+              35.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_09",
+          "durationMs": 70,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              -27.6,
+              0
+            ],
+            "far": [
+              27.6,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_down_b",
+          "durationMs": 70,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              20.2,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_11",
+          "durationMs": 70,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              12.8,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_pass_b",
+          "durationMs": 70,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              5.4,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_13",
+          "durationMs": 70,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              -2.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_up_b",
+          "durationMs": 70,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              -9.4,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "walk_15",
+          "durationMs": 70,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            7.400001,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              -16.8,
+              0
+            ]
+          }
+        }
+      ],
+      "durationMs": 1120,
+      "nominalSpeedPxPerSecond": 105.7143
+    },
+    "run": {
+      "category": "Locomotion",
+      "facing": "right",
+      "loop": true,
+      "steps": [
+        {
+          "frame": "run_push",
+          "durationMs": 45,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              -11.5,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_05",
+          "durationMs": 45,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              -25.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_flight",
+          "durationMs": 45,
+          "contacts": [],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {}
+        },
+        {
+          "frame": "run_07",
+          "durationMs": 45,
+          "contacts": [],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {}
+        },
+        {
+          "frame": "run_contact",
+          "durationMs": 45,
+          "contacts": [
+            "far"
+          ],
+          "events": [
+            {
+              "name": "footstep",
+              "side": "far"
+            }
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              38.5,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_09",
+          "durationMs": 45,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              25.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_recovery",
+          "durationMs": 45,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              11.5,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_11",
+          "durationMs": 45,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              -2.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_push_b",
+          "durationMs": 45,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              -15.5,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_13",
+          "durationMs": 45,
+          "contacts": [
+            "far"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "far": [
+              -29.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_flight_b",
+          "durationMs": 45,
+          "contacts": [],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {}
+        },
+        {
+          "frame": "run_15",
+          "durationMs": 45,
+          "contacts": [],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {}
+        },
+        {
+          "frame": "run_contact_b",
+          "durationMs": 45,
+          "contacts": [
+            "near"
+          ],
+          "events": [
+            {
+              "name": "footstep",
+              "side": "near"
+            }
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              42.5,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_01",
+          "durationMs": 45,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              29.0,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_recovery_b",
+          "durationMs": 45,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              15.5,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "run_03",
+          "durationMs": 45,
+          "contacts": [
+            "near"
+          ],
+          "rootDelta": [
+            13.5,
+            0
+          ],
+          "contactsAt": {
+            "near": [
+              2.0,
+              0
+            ]
+          }
+        }
+      ],
+      "durationMs": 720,
+      "nominalSpeedPxPerSecond": 300.0
+    },
+    "summon": {
+      "category": "Action",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "summon_prepare",
+          "durationMs": 160,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "summon_gather",
+          "durationMs": 220,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "summon_form",
+          "durationMs": 280,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "summon_bloom",
+          "durationMs": 400,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        }
+      ],
+      "durationMs": 1060,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 160,
+          "clip": "summon_sparks",
+          "offset": [
+            -56,
+            -139
+          ]
+        },
+        {
+          "atMs": 160,
+          "clip": "summon_sparks",
+          "offset": [
+            56,
+            -139
+          ]
+        },
+        {
+          "atMs": 380,
+          "clip": "summon_flower",
+          "offset": [
+            0,
+            -118
+          ]
+        }
+      ]
+    },
+    "cast": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "cast_anticipate",
+          "durationMs": 140,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "cast_charge",
+          "durationMs": 200,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "cast_release",
+          "durationMs": 70,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "events": [
+            {
+              "name": "projectile_spawn",
+              "offset": [
+                89,
+                -132
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "cast_followthrough",
+          "durationMs": 180,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        }
+      ],
+      "durationMs": 590,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 140,
+          "clip": "cast_charge",
+          "offset": [
+            72,
+            -130
+          ]
+        },
+        {
+          "atMs": 340,
+          "clip": "cast_projectile",
+          "offset": [
+            89,
+            -132
+          ]
+        }
+      ]
+    },
+    "twirl": {
+      "category": "Action",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "twirl_compress",
+          "durationMs": 120,
+          "contacts": [
+            "near"
+          ]
+        },
+        {
+          "frame": "twirl_launch",
+          "durationMs": 72,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_left_profile",
+          "durationMs": 46,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_left_back",
+          "durationMs": 45,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_back",
+          "durationMs": 46,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_right_three_quarter",
+          "durationMs": 53,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_apex",
+          "durationMs": 92,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_land",
+          "durationMs": 166,
+          "contacts": [
+            "near"
+          ],
+          "events": [
+            {
+              "name": "land",
+              "side": "near"
+            }
+          ]
+        }
+      ],
+      "durationMs": 640,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 120,
+          "clip": "twirl_leaves",
+          "offset": [
+            -4,
+            -42
+          ]
+        },
+        {
+          "atMs": 474,
+          "clip": "ground_scuff",
+          "offset": [
+            3,
+            -4
+          ]
+        }
+      ]
+    },
+    "dash": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "dash_anticipate",
+          "durationMs": 100,
+          "contacts": [
+            "near"
+          ]
+        },
+        {
+          "frame": "dash_accelerate",
+          "durationMs": 65,
+          "contacts": [
+            "far"
+          ],
+          "events": [
+            {
+              "name": "dash_start"
+            }
+          ]
+        },
+        {
+          "frame": "dash_travel",
+          "durationMs": 85,
+          "contacts": []
+        },
+        {
+          "frame": "dash_recover",
+          "durationMs": 160,
+          "contacts": [
+            "near"
+          ],
+          "events": [
+            {
+              "name": "land",
+              "side": "near"
+            }
+          ]
+        }
+      ],
+      "durationMs": 410,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 100,
+          "clip": "dash_trail",
+          "offset": [
+            -30,
+            -11
+          ]
+        },
+        {
+          "atMs": 250,
+          "clip": "ground_scuff",
+          "offset": [
+            2,
+            -4
+          ]
+        }
+      ]
+    },
+    "jump": {
+      "category": "Locomotion",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "jump_takeoff",
+          "durationMs": 50,
+          "contacts": [
+            "far"
+          ]
+        },
+        {
+          "frame": "jump_rise",
+          "durationMs": 140,
+          "contacts": [],
+          "events": [
+            {
+              "name": "rise"
+            }
+          ]
+        },
+        {
+          "frame": "jump_top",
+          "durationMs": 105,
+          "contacts": []
+        },
+        {
+          "frame": "jump_fall",
+          "durationMs": 150,
+          "contacts": []
+        }
+      ],
+      "durationMs": 445
+    },
+    "land": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "land_impact",
+          "durationMs": 47,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "events": [
+            {
+              "name": "land"
+            }
+          ]
+        },
+        {
+          "frame": "land_rebound",
+          "durationMs": 55,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "land_recover",
+          "durationMs": 58,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        }
+      ],
+      "durationMs": 160,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 0,
+          "clip": "ground_scuff",
+          "offset": [
+            -3,
+            -4
+          ]
+        }
+      ]
+    },
+    "land_hard": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "land_hard_impact",
+          "durationMs": 65,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "events": [
+            {
+              "name": "land"
+            }
+          ]
+        },
+        {
+          "frame": "land_rebound",
+          "durationMs": 51,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "land_recover",
+          "durationMs": 44,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        }
+      ],
+      "durationMs": 160,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 0,
+          "clip": "ground_scuff",
+          "offset": [
+            -3,
+            -4
+          ]
+        }
+      ]
+    },
+    "climb": {
+      "category": "Locomotion",
+      "facing": "rear",
+      "loop": true,
+      "steps": [
+        {
+          "frame": "climb_01",
+          "durationMs": 100,
+          "contacts": [
+            "left_hand",
+            "right_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "left_hand": [
+              -36,
+              -222
+            ],
+            "right_foot": [
+              34,
+              -63
+            ]
+          }
+        },
+        {
+          "frame": "climb_02",
+          "durationMs": 100,
+          "contacts": [
+            "left_hand",
+            "right_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "left_hand": [
+              -36,
+              -204
+            ],
+            "right_foot": [
+              34,
+              -45
+            ]
+          }
+        },
+        {
+          "frame": "climb_03",
+          "durationMs": 100,
+          "contacts": [
+            "left_hand",
+            "left_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "left_hand": [
+              -36,
+              -186
+            ],
+            "left_foot": [
+              -34,
+              -32
+            ]
+          }
+        },
+        {
+          "frame": "climb_04",
+          "durationMs": 100,
+          "contacts": [
+            "left_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "left_foot": [
+              -34,
+              -14
+            ]
+          }
+        },
+        {
+          "frame": "climb_05",
+          "durationMs": 100,
+          "contacts": [
+            "right_hand",
+            "left_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "right_hand": [
+              36,
+              -219
+            ],
+            "left_foot": [
+              -34,
+              4
+            ]
+          }
+        },
+        {
+          "frame": "climb_06",
+          "durationMs": 100,
+          "contacts": [
+            "right_hand",
+            "right_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "right_hand": [
+              36,
+              -201
+            ],
+            "right_foot": [
+              34,
+              -63
+            ]
+          }
+        },
+        {
+          "frame": "climb_07",
+          "durationMs": 100,
+          "contacts": [
+            "right_hand",
+            "right_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "right_hand": [
+              36,
+              -183
+            ],
+            "right_foot": [
+              34,
+              -45
+            ]
+          }
+        },
+        {
+          "frame": "climb_08",
+          "durationMs": 100,
+          "contacts": [
+            "left_foot"
+          ],
+          "rootDelta": [
+            0,
+            -18
+          ],
+          "contactsAt": {
+            "left_foot": [
+              -34,
+              -47
+            ]
+          }
+        }
+      ],
+      "durationMs": 800,
+      "nominalSpeedPxPerSecond": 180
+    },
+    "climb_hold": {
+      "category": "Locomotion",
+      "facing": "rear_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "climb_hold",
+          "durationMs": 800,
+          "contacts": [
+            "near_hand",
+            "far_hand",
+            "near_foot",
+            "far_foot"
+          ]
+        }
+      ],
+      "durationMs": 800
+    },
+    "climb_over": {
+      "category": "Action",
+      "facing": "rear_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "climb_over_reach",
+          "durationMs": 50
+        },
+        {
+          "frame": "climb_over_pull",
+          "durationMs": 50
+        },
+        {
+          "frame": "climb_over_knee",
+          "durationMs": 55
+        },
+        {
+          "frame": "climb_over_stand",
+          "durationMs": 65
+        }
+      ],
+      "durationMs": 220,
+      "next": "jump"
+    },
+    "crawl": {
+      "category": "Locomotion",
+      "facing": "right",
+      "loop": true,
+      "steps": [
+        {
+          "frame": "crawl_01",
+          "durationMs": 125,
+          "contacts": [
+            "far_hand",
+            "far_knee"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "far_hand": [
+              82,
+              0
+            ],
+            "far_knee": [
+              -20,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "crawl_02",
+          "durationMs": 125,
+          "contacts": [
+            "far_hand",
+            "far_knee"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "far_hand": [
+              58,
+              0
+            ],
+            "far_knee": [
+              -44,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "crawl_03",
+          "durationMs": 125,
+          "contacts": [
+            "far_hand",
+            "near_knee"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "far_hand": [
+              34,
+              0
+            ],
+            "near_knee": [
+              -20,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "crawl_04",
+          "durationMs": 125,
+          "contacts": [
+            "far_hand",
+            "near_knee"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "far_hand": [
+              10,
+              0
+            ],
+            "near_knee": [
+              -44,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "crawl_05",
+          "durationMs": 125,
+          "contacts": [
+            "near_hand",
+            "far_knee"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "near_hand": [
+              82,
+              0
+            ],
+            "far_knee": [
+              -14,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "crawl_06",
+          "durationMs": 125,
+          "contacts": [
+            "near_hand"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "near_hand": [
+              58,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "crawl_07",
+          "durationMs": 125,
+          "contacts": [
+            "near_hand",
+            "near_knee"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "near_hand": [
+              34,
+              0
+            ],
+            "near_knee": [
+              -14,
+              0
+            ]
+          }
+        },
+        {
+          "frame": "crawl_08",
+          "durationMs": 125,
+          "contacts": [
+            "near_hand",
+            "near_knee"
+          ],
+          "rootDelta": [
+            24,
+            0
+          ],
+          "contactsAt": {
+            "near_hand": [
+              10,
+              0
+            ],
+            "near_knee": [
+              -38,
+              0
+            ]
+          }
+        }
+      ],
+      "durationMs": 1000,
+      "nominalSpeedPxPerSecond": 192
+    },
+    "slide": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "slide_drop",
+          "durationMs": 65,
+          "contacts": [
+            "far"
+          ]
+        },
+        {
+          "frame": "slide_hold",
+          "durationMs": 535,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "slide_rise",
+          "durationMs": 133,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "events": [
+            {
+              "name": "rise"
+            }
+          ]
+        }
+      ],
+      "durationMs": 733,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 0,
+          "clip": "ground_scuff",
+          "offset": [
+            -39,
+            -4
+          ]
+        }
+      ]
+    },
+    "cast_up": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "cast_up_anticipate",
+          "durationMs": 140,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "cast_up_charge",
+          "durationMs": 200,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        },
+        {
+          "frame": "cast_up_release",
+          "durationMs": 70,
+          "contacts": [
+            "near",
+            "far"
+          ],
+          "events": [
+            {
+              "name": "projectile_spawn",
+              "offset": [
+                78,
+                -173
+              ]
+            }
+          ]
+        },
+        {
+          "frame": "cast_up_followthrough",
+          "durationMs": 180,
+          "contacts": [
+            "near",
+            "far"
+          ]
+        }
+      ],
+      "durationMs": 590,
+      "next": "idle",
+      "effectTracks": [
+        {
+          "atMs": 140,
+          "clip": "cast_charge",
+          "offset": [
+            57,
+            -161
+          ]
+        },
+        {
+          "atMs": 340,
+          "clip": "cast_projectile_up",
+          "offset": [
+            78,
+            -173
+          ]
+        }
+      ]
+    },
+    "air_cast": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "air_cast_anticipate",
+          "durationMs": 50,
+          "contacts": []
+        },
+        {
+          "frame": "air_cast_release",
+          "durationMs": 200,
+          "contacts": [],
+          "events": [
+            {
+              "name": "projectile_spawn",
+              "offset": [
+                94,
+                -141
+              ]
+            }
+          ]
+        }
+      ],
+      "durationMs": 250,
+      "next": "jump",
+      "effectTracks": [
+        {
+          "atMs": 50,
+          "clip": "cast_projectile",
+          "offset": [
+            94,
+            -141
+          ]
+        }
+      ]
+    },
+    "air_cast_up": {
+      "category": "Action",
+      "facing": "right",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "air_cast_up_anticipate",
+          "durationMs": 50,
+          "contacts": []
+        },
+        {
+          "frame": "air_cast_up_release",
+          "durationMs": 200,
+          "contacts": [],
+          "events": [
+            {
+              "name": "projectile_spawn",
+              "offset": [
+                88,
+                -193
+              ]
+            }
+          ]
+        }
+      ],
+      "durationMs": 250,
+      "next": "jump",
+      "effectTracks": [
+        {
+          "atMs": 50,
+          "clip": "cast_projectile_up",
+          "offset": [
+            88,
+            -193
+          ]
+        }
+      ]
+    },
+    "air_twirl": {
+      "category": "Action",
+      "facing": "front_three_quarter",
+      "loop": false,
+      "steps": [
+        {
+          "frame": "twirl_launch",
+          "durationMs": 72,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_left_profile",
+          "durationMs": 46,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_left_back",
+          "durationMs": 45,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_back",
+          "durationMs": 46,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_right_three_quarter",
+          "durationMs": 53,
+          "contacts": []
+        },
+        {
+          "frame": "twirl_apex",
+          "durationMs": 92,
+          "contacts": []
+        }
+      ],
+      "durationMs": 354,
+      "next": "jump",
+      "effectTracks": [
+        {
+          "atMs": 0,
+          "clip": "twirl_leaves",
+          "offset": [
+            -4,
+            -42
+          ]
+        }
+      ]
+    }
+  },
+  "effectFrames": {
+    "bloom_0": {
+      "rect": [
+        402,
+        217,
+        20,
+        19
+      ],
+      "pivot": [
+        9,
+        10
+      ]
+    },
+    "bloom_1": {
+      "rect": [
+        180,
+        217,
+        43,
+        35
+      ],
+      "pivot": [
+        22,
+        21
+      ]
+    },
+    "bloom_2": {
+      "rect": [
+        417,
+        144,
+        67,
+        50
+      ],
+      "pivot": [
+        32,
+        32
+      ]
+    },
+    "bloom_3": {
+      "rect": [
+        394,
+        4,
+        109,
+        82
+      ],
+      "pivot": [
+        54,
+        48
+      ]
+    },
+    "bolt_0": {
+      "rect": [
+        364,
+        217,
+        30,
+        23
+      ],
+      "pivot": [
+        19,
+        11
+      ]
+    },
+    "bolt_1": {
+      "rect": [
+        94,
+        217,
+        78,
+        44
+      ],
+      "pivot": [
+        55,
+        21
+      ]
+    },
+    "bolt_2": {
+      "rect": [
+        4,
+        144,
+        116,
+        65
+      ],
+      "pivot": [
+        84,
+        34
+      ]
+    },
+    "bolt_3": {
+      "rect": [
+        128,
+        144,
+        86,
+        56
+      ],
+      "pivot": [
+        53,
+        29
+      ]
+    },
+    "leaves_0": {
+      "rect": [
+        360,
+        144,
+        49,
+        51
+      ],
+      "pivot": [
+        26,
+        26
+      ]
+    },
+    "leaves_1": {
+      "rect": [
+        281,
+        4,
+        105,
+        93
+      ],
+      "pivot": [
+        58,
+        49
+      ]
+    },
+    "leaves_2": {
+      "rect": [
+        4,
+        4,
+        151,
+        132
+      ],
+      "pivot": [
+        79,
+        66
+      ]
+    },
+    "leaves_3": {
+      "rect": [
+        163,
+        4,
+        110,
+        100
+      ],
+      "pivot": [
+        60,
+        51
+      ]
+    },
+    "scuff_0": {
+      "rect": [
+        305,
+        217,
+        51,
+        25
+      ],
+      "pivot": [
+        20,
+        17
+      ]
+    },
+    "scuff_1": {
+      "rect": [
+        4,
+        217,
+        82,
+        46
+      ],
+      "pivot": [
+        34,
+        28
+      ]
+    },
+    "scuff_2": {
+      "rect": [
+        222,
+        144,
+        130,
+        53
+      ],
+      "pivot": [
+        60,
+        34
+      ]
+    },
+    "scuff_3": {
+      "rect": [
+        231,
+        217,
+        66,
+        26
+      ],
+      "pivot": [
+        40,
+        17
+      ]
+    }
+  },
+  "effectClips": {
+    "summon_sparks": {
+      "space": "root",
+      "blend": "source_over",
+      "durationMs": 220,
+      "steps": [
+        {
+          "frame": "bloom_0",
+          "durationMs": 110,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.92
+        },
+        {
+          "frame": "bloom_0",
+          "durationMs": 110,
+          "offset": [
+            0,
+            -4
+          ],
+          "opacity": 0.58
+        }
+      ]
+    },
+    "summon_flower": {
+      "space": "root",
+      "blend": "source_over",
+      "durationMs": 685,
+      "steps": [
+        {
+          "frame": "bloom_1",
+          "durationMs": 130,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.93
+        },
+        {
+          "frame": "bloom_2",
+          "durationMs": 150,
+          "offset": [
+            0,
+            -5
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bloom_3",
+          "durationMs": 245,
+          "offset": [
+            0,
+            -20
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bloom_2",
+          "durationMs": 100,
+          "offset": [
+            0,
+            -25
+          ],
+          "opacity": 0.63
+        },
+        {
+          "frame": "bloom_1",
+          "durationMs": 60,
+          "offset": [
+            0,
+            -28
+          ],
+          "opacity": 0.33
+        }
+      ]
+    },
+    "cast_charge": {
+      "space": "root",
+      "blend": "source_over",
+      "durationMs": 200,
+      "steps": [
+        {
+          "frame": "bloom_0",
+          "durationMs": 85,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.8
+        },
+        {
+          "frame": "bloom_1",
+          "durationMs": 115,
+          "offset": [
+            1,
+            0
+          ],
+          "opacity": 1
+        }
+      ]
+    },
+    "cast_projectile": {
+      "space": "world",
+      "blend": "source_over",
+      "durationMs": 310,
+      "steps": [
+        {
+          "frame": "bolt_0",
+          "durationMs": 38,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bolt_1",
+          "durationMs": 46,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bolt_2",
+          "durationMs": 82,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bolt_3",
+          "durationMs": 84,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.78
+        },
+        {
+          "frame": "bolt_3",
+          "durationMs": 60,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.35
+        }
+      ],
+      "motionPxPerSecond": [
+        435,
+        -26
+      ]
+    },
+    "twirl_leaves": {
+      "space": "root",
+      "blend": "source_over",
+      "durationMs": 357,
+      "steps": [
+        {
+          "frame": "leaves_0",
+          "durationMs": 70,
+          "offset": [
+            -12,
+            6
+          ],
+          "opacity": 0.75
+        },
+        {
+          "frame": "leaves_1",
+          "durationMs": 90,
+          "offset": [
+            -7,
+            -8
+          ],
+          "opacity": 0.93
+        },
+        {
+          "frame": "leaves_2",
+          "durationMs": 110,
+          "offset": [
+            -2,
+            -17
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "leaves_3",
+          "durationMs": 87,
+          "offset": [
+            5,
+            -16
+          ],
+          "opacity": 0.55
+        }
+      ]
+    },
+    "ground_scuff": {
+      "space": "world",
+      "blend": "source_over",
+      "durationMs": 265,
+      "steps": [
+        {
+          "frame": "scuff_0",
+          "durationMs": 48,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.8
+        },
+        {
+          "frame": "scuff_1",
+          "durationMs": 52,
+          "offset": [
+            0,
+            -1
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "scuff_2",
+          "durationMs": 75,
+          "offset": [
+            -2,
+            -1
+          ],
+          "opacity": 0.71
+        },
+        {
+          "frame": "scuff_3",
+          "durationMs": 90,
+          "offset": [
+            -5,
+            -2
+          ],
+          "opacity": 0.4
+        }
+      ]
+    },
+    "dash_trail": {
+      "space": "world",
+      "blend": "source_over",
+      "durationMs": 227,
+      "steps": [
+        {
+          "frame": "scuff_1",
+          "durationMs": 51,
+          "offset": [
+            -11,
+            -2
+          ],
+          "opacity": 0.89
+        },
+        {
+          "frame": "scuff_2",
+          "durationMs": 83,
+          "offset": [
+            -24,
+            -4
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "scuff_3",
+          "durationMs": 93,
+          "offset": [
+            -37,
+            -6
+          ],
+          "opacity": 0.47
+        }
+      ]
+    },
+    "cast_projectile_up": {
+      "space": "world",
+      "blend": "source_over",
+      "durationMs": 310,
+      "steps": [
+        {
+          "frame": "bolt_0",
+          "durationMs": 38,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bolt_1",
+          "durationMs": 46,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bolt_2",
+          "durationMs": 82,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 1
+        },
+        {
+          "frame": "bolt_3",
+          "durationMs": 84,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.78
+        },
+        {
+          "frame": "bolt_3",
+          "durationMs": 60,
+          "offset": [
+            0,
+            0
+          ],
+          "opacity": 0.35
+        }
+      ],
+      "motionPxPerSecond": [
+        308,
+        -308
+      ]
+    }
+  }
+}

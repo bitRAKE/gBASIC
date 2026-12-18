@@ -173,8 +173,13 @@ for all of them (`WGL_ARB_pixel_format_float`), which the desktop converts itsel
 What the shaders compute is in `shaders/core.glsl`, once for all four. The compiled shaders are part of the repository;
 `shaders/build.cmd` makes them. The built-in font is a pen drawing made for this, `fonts/builtin.py`; TrueType fonts are read by the assembler, `font.g`.
 
-`GBASIC_GPU=n` in the environment selects an adapter (Vulkan, Direct3D). `-i "GFX_DEBUG = 1"` in front turns on the Direct3D debug
-layer or the OpenGL debug context and prints what they report. For Vulkan set `VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation`.
+`GBASIC_GPU=n` in the environment selects an adapter (Vulkan, Direct3D). Set `GBASIC_GL_SDR=1` to use the conventional 8-bit OpenGL
+window, for drivers with trouble presenting an FP16 window. The canvas and images still use FP16. `HEADROOM` is 1 with this setting.
+`-i "GFX_DEBUG = 1"` in front turns on the Direct3D debug layer or the OpenGL debug context and prints what they report.
+For Vulkan set `VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation`.
+
+The native back-ends require their respective device and shader features. A Vulkan loader that runs on a system with an older GPU
+driver may still have no Vulkan 1.4 device. Direct3D 12 enhanced barriers are an optional driver feature, queried at startup.
 
 ## Files
 
@@ -186,6 +191,7 @@ back-ends share; its header lists the routines a back-end provides.
 `tests/gfx/pixels.py` draws random scenes of everything above with every back-end and compares each pixel with a software renderer of its own.
 The debug layers are on, any message is a failure, and mistakes are planted first to see that the layers report them.
 `tests/gfx/hdr.py` moves a window over all monitors and measures, by Desktop Duplication in FP16, the light that arrives there.
+`tests/gfx/gl_present.gbas` reports the OpenGL presentation format, reads back two known canvas colours and reports mouse input.
 `tests/gfx/lost.py` takes the WebGL context away at every place a program can be in and expects that error.
 `tests/gfx/window.ps1` resizes, minimizes, maximizes and closes the window of a running program.
 

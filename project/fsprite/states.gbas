@@ -3,7 +3,7 @@ OPTION EXPLICIT
 INCLUDE 'world.gbas'
 DIM n%, sum%, i%
 CALL begin_world : CALL begin_visit
-FOR n% = 1 TO 2400
+FOR n% = 1 TO 3000
 	tick visitor()
 	sum% = sum% * 31 + CINT(hero.x * 64) + CINT(hero.y * 64) + hero.does%
 	IF n% MOD 30 = 0 THEN PRINT n%, " ", hero.x, " ", hero.y, " ", hero.vx, " ", hero.vy, " ", hero.does%, " ", hero.gait, " cue ", cue%, " orbs ", collected%, " ", blooms_made%, " ", motes_made%, " ", seed%

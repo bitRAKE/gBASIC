@@ -1,0 +1,19 @@
+; tracks.gbas -- made by tools\atlas.py from art\forrest\forrest-atlas.json
+tracks_at:		; clip, tick, effect, x, y, 1 if it stays where it began, 1 if only on the ground
+DATA 20, 10, 0, -56, -139, 0, 0	; summon: summon_sparks
+DATA 20, 10, 0, 56, -139, 0, 0	; summon: summon_sparks
+DATA 20, 23, 1, 0, -118, 0, 0	; summon: summon_flower
+DATA 21, 8, 2, 72, -130, 0, 0	; cast: cast_charge
+DATA 21, 20, 3, 89, -132, 1, 0	; cast: cast_projectile
+DATA 22, 7, 4, -4, -42, 0, 0	; twirl: twirl_leaves
+DATA 22, 28, 5, 3, -4, 1, 1	; twirl: ground_scuff
+DATA 23, 6, 6, -30, -11, 1, 0	; dash: dash_trail
+DATA 23, 15, 5, 2, -4, 1, 1	; dash: ground_scuff
+DATA 25, 0, 5, -3, -4, 1, 1	; land: ground_scuff
+DATA 26, 0, 5, -3, -4, 1, 1	; land_hard: ground_scuff
+DATA 31, 0, 5, -39, -4, 1, 1	; slide: ground_scuff
+DATA 32, 8, 2, 57, -161, 0, 0	; cast_up: cast_charge
+DATA 32, 20, 7, 78, -173, 1, 0	; cast_up: cast_projectile_up
+DATA 33, 3, 3, 94, -141, 1, 0	; air_cast: cast_projectile
+DATA 34, 3, 7, 88, -193, 1, 0	; air_cast_up: cast_projectile_up
+DATA 35, 0, 4, -4, -42, 0, 0	; air_twirl: twirl_leaves

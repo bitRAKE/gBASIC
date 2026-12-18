@@ -1,34 +1,40 @@
 ; picture.gbas -- what the world looks like
 ;	Two pictures of the forest are drawn, one in pencil and one in paint. The painted one is cut out along
-;	the colour that has spread so far and laid over the other. Then come the sprite and the light,
+;	the colour that has spread so far and laid over the other. Then come Forrest and the light,
 ;	the reflection in the water, and over everything the structure of the canvas.
 
-CONST FRAMES = 127, CLIPS = 14, PI = 3.1415927, TALL = 1.15
-CONST C_IDLE = 0, C_WALK = 1, C_RUN = 2, C_CROUCH = 3, C_RISE = 4, C_AIR = 5, C_LAND = 6, C_CAST = 7, C_FLOAT = 8
-CONST C_JOY = 9, C_CRAWL = 10, C_SLIDE = 11, C_ROLL = 12, C_FLIP = 13, C_CLIMB = 14
+CONST PI = 3.1415927
 
 TYPE piece
 	x, y, w, h, ax, ay			; where it is in the atlas, and the point that is put in place
 END TYPE
-DIM frame(FRAMES) AS piece, clip_first%(CLIPS), clip_count%(CLIPS)
+; the tables of art/frames.gbas: frames, clips and their steps; effects and theirs
+DIM frame(FRAMES) AS piece, spark(SPARKS) AS piece
+DIM clip_first%(CLIPS), clip_count%(CLIPS), clip_loop%(CLIPS), step_frame%(STEPS), step_at(STEPS), step_for(STEPS)
+DIM fx_first%(EFFECTS), fx_count%(EFFECTS), fx_mx(EFFECTS), fx_my(EFFECTS)
+DIM fstep_frame%(EFFECT_STEPS), fstep_at(EFFECT_STEPS), fstep_for(EFFECT_STEPS), fstep_x(EFFECT_STEPS), fstep_y(EFFECT_STEPS), fstep_alpha(EFFECT_STEPS)
 DIM red(6), green(6), blue(6), dab%(6, 2)
 
-DIM SHARED atlas%, legs%, paint%, far%, farink%, soil%, bark%, canvas%, brush%, portrait%
+DIM SHARED atlas%, effects%, paint%, far%, farink%, soil%, bark%, canvas%, brush%
 DIM SHARED pencil%, painted%, hidden%, scene%, floor%, light%
 DIM SHARED camera, clock, painted_splats%, pen%
 
 SUB begin_picture
-	SHARED atlas%, legs%, paint%, far%, farink%, soil%, bark%, canvas%, brush%, portrait%
+	SHARED atlas%, effects%, paint%, far%, farink%, soil%, bark%, canvas%, brush%
 	SHARED pencil%, painted%, hidden%, scene%, floor%, light%
 	DIM i%
-	atlas% = IMAGE("art/sprite.png") : legs% = IMAGE("art/legs.png") : paint% = IMAGE("art/paint.png")
+	atlas% = IMAGE("art/forrest/forrest-character.png") : effects% = IMAGE("art/forrest/forrest-effects.png") : paint% = IMAGE("art/paint.png")
 	far% = IMAGE("art/far.png") : farink% = IMAGE("art/farink.png") : soil% = IMAGE("art/ground.png")
 	bark% = IMAGE("art/bark.png") : canvas% = IMAGE("art/paper.png") : brush% = IMAGE("art/brush.png")
-	portrait% = IMAGE("art/portrait.png")
 	pencil% = IMAGE(SCRW, SCRH) : painted% = IMAGE(SCRW, SCRH) : hidden% = IMAGE(SCRW, SCRH)
 	scene% = IMAGE(SCRW, SCRH) : floor% = IMAGE(LENGTH / 2, 220) : light% = IMAGE(128, 128)
 	RESTORE frames_at : FOR i% = 0 TO FRAMES : READ frame(i%).x, frame(i%).y, frame(i%).w, frame(i%).h, frame(i%).ax, frame(i%).ay : NEXT
-	RESTORE clips_at : FOR i% = 0 TO CLIPS : READ clip_first%(i%), clip_count%(i%) : NEXT
+	RESTORE sparks_at : FOR i% = 0 TO SPARKS : READ spark(i%).x, spark(i%).y, spark(i%).w, spark(i%).h, spark(i%).ax, spark(i%).ay : NEXT
+	RESTORE clips_at : FOR i% = 0 TO CLIPS : READ clip_first%(i%), clip_count%(i%), clip_loop%(i%) : NEXT
+	RESTORE steps_at : FOR i% = 0 TO STEPS : READ step_frame%(i%), step_at(i%), step_for(i%) : NEXT
+	RESTORE effects_at : FOR i% = 0 TO EFFECTS : READ fx_first%(i%), fx_count%(i%), fx_mx(i%), fx_my(i%) : NEXT
+	RESTORE effect_steps_at
+	FOR i% = 0 TO EFFECT_STEPS : READ fstep_frame%(i%), fstep_at(i%), fstep_for(i%), fstep_x(i%), fstep_y(i%), fstep_alpha(i%) : NEXT
 	RESTORE colours
 	FOR i% = 0 TO 6 : READ red(i%), green(i%), blue(i%), dab%(i%, 0), dab%(i%, 1), dab%(i%, 2) : NEXT
 	; a soft light, brighter than white in the middle
@@ -154,6 +160,90 @@ SUB slope(inked%)
 	END IF
 END SUB
 
+; the colour of the forest at x
+FUNCTION hue_at(x) AS INTEGER : hue_at = INT(limit(x / LENGTH * 7, 0, 6.99)) : END FUNCTION
+
+; thorns across the way: an arch of thorny stems, or what is left of it
+SUB draw_thorn(t AS thicket, inked%)
+	SHARED clock
+	DIM x, g, i%, k%, a, b, h, px, py, nx, ny, f, n%
+	x = t.x - camera : IF x < -200 OR x > SCRW + 200 THEN EXIT SUB
+	g = ground(t.x) + 6 : pen_at INT(t.x)
+	n% = 17 : IF t.broken% THEN n% = 9
+	FOR i% = 0 TO n%
+		a = some(-40, 40) : b = some(-80, 80) : h = t.h * some(0.7, 1.05)
+		IF t.broken% THEN h = h * some(0.1, 0.22)
+		px = x + a : py = g
+		FOR k% = 1 TO 7
+			f = k% / 7 : nx = x + a + (b - a) * f * f + SIN(f * PI) * some(-22, 22) : ny = g - h * f
+			IF inked% THEN COLOR 0.30, 0.28, 0.26, 0.75 ELSE COLOR 0.16, 0.10, 0.08
+			LINE px, py, nx, ny, 8 - f * 5.5
+			; a thorn, and on painted thorns a berry now and then
+			IF inked% THEN COLOR 0.30, 0.28, 0.26, 0.7 ELSE COLOR 0.30, 0.16, 0.12
+			LINE nx, ny, nx + some(-12, 12), ny - some(5, 13), 2
+			LINE nx, ny, nx + some(-12, 12), ny + some(2, 8), 1.6
+			IF inked% = 0 AND some(0, 1) < 0.25 THEN tint hue_at(t.x), 1, 0.9 : DISC nx + 3, ny + 2, 3.5
+			px = nx : py = ny
+		NEXT
+	NEXT
+END SUB
+
+; a bud on a vine from above; open, a flower
+SUB draw_bud(b AS bud, inked%)
+	SHARED clock, effects%
+	DIM x, y, sway, i%, h%
+	x = b.x - camera : IF x < -200 OR x > SCRW + 200 THEN EXIT SUB
+	sway = SIN(clock * 0.8 + b.x) * 6 : y = b.y : h% = b.orb%
+	IF inked% THEN COLOR 0.42, 0.40, 0.36, 0.6 ELSE COLOR 0.12, 0.20, 0.08
+	FOR i% = 0 TO 7 : LINE x + SIN(i% * 0.9) * 4 + sway * i% / 8, -10 + (y + 10) * i% / 8, x + SIN(i% * 0.9 + 0.9) * 4 + sway * (i% + 1) / 8, -10 + (y + 10) * (i% + 1) / 8, 3 : NEXT
+	x = x + sway
+	IF inked% THEN
+		COLOR 0.42, 0.40, 0.36, 0.7
+		IF b.opened% THEN CIRCLE x, y + 10, 40, 1.5 ELSE CIRCLE x - 9, y + 16, 16, 1.5 : CIRCLE x + 9, y + 16, 16, 1.5 : CIRCLE x, y + 28, 15, 1.5
+	ELSEIF b.opened% THEN
+		COLOR 1, 1, 1 : PUSH : TRANSLATE x, y + 10 : SCALE 0.9 : ROTATE PI : DRAW effects%, -spark(E_BLOOM_3).ax, -spark(E_BLOOM_3).ay, spark(E_BLOOM_3).w, spark(E_BLOOM_3).h, spark(E_BLOOM_3).x, spark(E_BLOOM_3).y, spark(E_BLOOM_3).w, spark(E_BLOOM_3).h : POP
+	ELSE
+		COLOR 0.20, 0.36, 0.12 : DISC x - 9, y + 14, 15 : DISC x + 9, y + 14, 15
+		tint h%, 0.9, 1 : DISC x, y + 26, 16 : tint h%, 1.2, 0.8 : DISC x - 3, y + 30, 9
+		COLOR 0.20, 0.36, 0.12 : TRIANGLE x - 22, y + 8, x + 22, y + 8, x, y + 40
+	END IF
+END SUB
+
+; a seed in the ground; woken, a flower that carries
+SUB draw_seed(s AS sprout, inked%)
+	SHARED clock, effects%
+	DIM x, g, top, i%, f, wx, h%
+	x = s.x - camera : IF x < -300 OR x > SCRW + 300 THEN EXIT SUB
+	g = ground(s.x) + 4 : h% = hue_at(s.x)
+	IF s.woke% = 0 THEN
+		IF inked% THEN
+			COLOR 0.42, 0.40, 0.36, 0.7 : CIRCLE x, g - 12, 14, 1.6 : LINE x, g - 26, x + 8, g - 40, 1.6
+		ELSE
+			COLOR 0.28, 0.19, 0.13 : DISC x, g - 12, 14 : tint h%, 0.9, 1 : DISC x - 3, g - 15, 7
+			COLOR 0.20, 0.36, 0.12 : LINE x, g - 26, x + 8, g - 40, 3 : DISC x + 9, g - 41, 4
+		END IF
+		EXIT SUB
+	END IF
+	top = g - 4 - s.h
+	; the stem bends a little in the wind, the head does not: it carries
+	FOR i% = 0 TO 9
+		f = i% / 10 : wx = SIN(f * PI) * 14 * SIN(clock * 0.7)
+		IF inked% THEN COLOR 0.42, 0.40, 0.36, 0.6 ELSE COLOR 0.18, 0.34, 0.12
+		LINE x + wx, g - s.h * f, x + SIN((f + 0.1) * PI) * 14 * SIN(clock * 0.7), g - s.h * (f + 0.1), 12 - f * 5
+		IF i% MOD 3 = 1 AND s.h > 60 THEN
+			IF inked% THEN CIRCLE x + wx + 24 * (1 - 2 * (i% AND 2) / 2), g - s.h * f, 13, 1.2 ELSE COLOR 1, 1, 1 : dab_of_paint 3, i% MOD 3, x + wx + 24 * (1 - 2 * (i% AND 2) / 2), g - s.h * f, 34
+		END IF
+	NEXT
+	IF inked% THEN
+		COLOR 0.42, 0.40, 0.36, 0.7 : CIRCLE x, top + 6, 58, 1.5 : LINE x - 58, top + 4, x + 58, top + 4, 2
+	ELSE
+		COLOR 0.14, 0.30, 0.10 : LINE x - 56, top + 6, x + 56, top + 6, 8
+		COLOR 1, 1, 1 : PUSH : TRANSLATE x, top + 8 : SCALE 1.15, 0.9
+		DRAW effects%, -spark(E_BLOOM_3).ax, -spark(E_BLOOM_3).ay, spark(E_BLOOM_3).w, spark(E_BLOOM_3).h, spark(E_BLOOM_3).x, spark(E_BLOOM_3).y, spark(E_BLOOM_3).w, spark(E_BLOOM_3).h
+		POP
+	END IF
+END SUB
+
 SUB solid_things(inked%)
 	SHARED camera, bark%
 	DIM i%, x, g, y, part, w, k%, s, tx, h%
@@ -185,11 +275,14 @@ SUB solid_things(inked%)
 					s = some(0, 1) : tx = x + w * s : COLOR 0.10, 0.075, 0.06 : LINE tx, ledge(i%).y + 12, tx + some(-24, 24), ledge(i%).y + some(26, 54), 3
 				NEXT
 				COLOR 0.28, 0.19, 0.13 : LINE x + 6, ledge(i%).y + 5, x + w - 6, ledge(i%).y + 4, 3
-				h% = INT(limit(ledge(i%).x / LENGTH * 7, 0, 6.99)) : COLOR 1, 1, 1
+				h% = hue_at(ledge(i%).x) : COLOR 1, 1, 1
 				FOR k% = 0 TO INT(w / 15) : dab_of_paint h%, INT(some(0, 2.99)), x + some(0, 1) * w, ledge(i%).y + some(6, 20), some(12, 30) : NEXT
 			END IF
 		END IF
 	NEXT
+	FOR i% = 0 TO THICKETS : draw_thorn thorn(i%), inked% : NEXT
+	FOR i% = 0 TO BUDS : draw_bud bud(i%), inked% : NEXT
+	FOR i% = 0 TO SEEDS : draw_seed sprout(i%), inked% : NEXT
 END SUB
 
 SUB forest(picture%, inked%)
@@ -242,7 +335,7 @@ SUB hide
 	BLEND ALPHA : TARGET
 END SUB
 
-; ---- the sprite
+; ---- Forrest, from the atlas: x, y is the ground below the figure, a pixel there is one of the atlas
 
 SUB draw_frame(n%, alpha)
 	SHARED atlas%
@@ -250,116 +343,120 @@ SUB draw_frame(n%, alpha)
 	DRAW atlas%, -frame(n%).ax, -frame(n%).ay, frame(n%).w, frame(n%).h, frame(n%).x, frame(n%).y, frame(n%).w, frame(n%).h
 END SUB
 
-; a clip at a place between two of its frames: the later one fades in over the earlier
-SUB draw_clip(c%, at, around%, tween%)
-	DIM n%, t, m%, last%
-	n% = INT(at) : t = at - n% : m% = n% + 1 : last% = clip_count%(c%) - 1
-	IF around% THEN
-		n% = n% MOD (last% + 1) : m% = m% MOD (last% + 1)
-	ELSE
-		n% = limit(n%, 0, last%) : m% = limit(m%, 0, last%)
-	END IF
-	draw_frame clip_first%(c%) + n%, 1
-	IF tween% = 2 THEN t = limit(t * 4 - 3, 0, 1)		; neighbours that differ a lot: shortly
-	IF tween% AND t > 0.01 THEN draw_frame clip_first%(c%) + m%, fold(t)
-END SUB
-
-; angle of a direction, 0 is down, forward is positive
-FUNCTION aim(x, y)
-	IF y > 0.001 THEN
-		aim = ATN(x / y)
-	ELSEIF x > 0 THEN
-		aim = PI / 2 - ATN(y / most(x, 0.001))
-	ELSE
-		aim = -PI / 2 - ATN(y / least(x, -0.001))
-	END IF
+FUNCTION clip_ms(c%)
+	DIM last%
+	last% = clip_first%(c%) + clip_count%(c%) - 1 : clip_ms = step_at(last%) + step_for(last%)
 END FUNCTION
 
-; a leg from the hip to the ankle: the knee follows
-CONST THIGH = 22.5, SHIN = 25
-SUB draw_leg(hx, hy, fx, fy, pitch)
-	SHARED legs%
-	DIM dx, dy, d, s, c, a, kx, ky, b
-	dx = fx - hx : dy = fy - hy : d = SQR(dx * dx + dy * dy)
-	IF d > THIGH + SHIN - 0.5 THEN s = (THIGH + SHIN - 0.5) / d : dx = dx * s : dy = dy * s : d = THIGH + SHIN - 0.5
-	c = limit((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * most(d, 1)), -0.999, 0.999)
-	a = aim(dx, dy) + PI / 2 - ATN(c / SQR(1 - c * c))
-	kx = SIN(a) * THIGH : ky = COS(a) * THIGH
-	b = aim(dx - kx, dy - ky)
-	COLOR 1, 1, 1
-	PUSH : TRANSLATE hx, hy : ROTATE -a : SCALE 0.44, 0.47 : DRAW legs%, -11, -3, 44, 58, 0, 0, 44, 58 : POP
-	PUSH : TRANSLATE hx + kx, hy + ky : ROTATE -b : SCALE 0.42, 0.40 : DRAW legs%, -17, -6, 56, 70, 60, 0, 56, 70 : POP
-	PUSH : TRANSLATE hx + dx, hy + dy : ROTATE pitch : SCALE 0.42 : DRAW legs%, -17, -6, 58, 38, 120, 0, 58, 38 : POP
+; the step of a clip at that time; one that repeats goes round, one that does not stops at its end
+FUNCTION step_of(c%, ms) AS INTEGER
+	DIM i%, last%, total, t
+	last% = clip_first%(c%) + clip_count%(c%) - 1 : total = clip_ms(c%)
+	IF clip_loop%(c%) THEN t = ms - total * INT(ms / total) ELSE t = limit(ms, 0, total - 1)
+	step_of = last%
+	FOR i% = clip_first%(c%) TO last%
+		IF t < step_at(i%) + step_for(i%) THEN step_of = i% : EXIT FOR
+	NEXT
+END FUNCTION
+
+SUB draw_clip(c%, ms, alpha) : draw_frame step_frame%(step_of(c%, ms)), alpha : END SUB
+
+; a movement that repeats, by how far it went: its feet stay where they stand
+SUB draw_cycle(c%, cycles) : draw_clip c%, (cycles - INT(cycles)) * clip_ms(c%), 1 : END SUB
+
+; the pose for standing still, from what is near, or the movement of breathing
+SUB standing
+	SHARED hero, clock, finale%, ticks%
+	DIM c%, i%, d, a
+	c% = -1
+	IF finale% THEN
+		c% = CL_STANCE_JOYFUL
+	ELSEIF hero.wet% THEN
+		c% = CL_EMOTION_WORRIED
+	ELSE
+		FOR i% = 0 TO THICKETS
+			IF thorn(i%).broken% = 0 AND ABS(thorn(i%).x - hero.x) < 170 THEN c% = CL_EMOTION_DETERMINED
+		NEXT
+		FOR i% = 0 TO SEEDS
+			IF sprout(i%).woke% = 0 AND ABS(sprout(i%).x - hero.x) < 110 THEN c% = CL_EMOTION_CURIOUS
+		NEXT
+		FOR i% = 0 TO BUDS
+			d = (bud(i%).x - hero.x) * hero.facing%
+			IF bud(i%).opened% = 0 AND d > 0 AND d < 520 THEN c% = CL_GESTURE_POINT
+		NEXT
+		FOR i% = 0 TO ORBS
+			IF orb(i%).got% AND ticks% - orb(i%).got% < 100 THEN c% = CL_STANCE_JOYFUL
+		NEXT
+		IF c% < 0 AND hero.still% > 900 THEN c% = CL_STANCE_RELAXED
+	END IF
+	; a feeling comes over the breathing: the pose is drawn, and the breathing fades from over it.
+	; Only one of them stays, the outlines differ. At the end Forrest is joyful already, see S_JOY
+	a = 1 : d = 0
+	IF c% = CL_STANCE_RELAXED THEN d = 900
+	IF finale% THEN d = -12
+	IF c% >= 0 THEN draw_clip c%, 0, 1 : a = 1 - limit((hero.still% - d) / 12, 0, 1)
+	IF a > 0 THEN
+		IF hero.still% > 420 THEN draw_clip CL_IDLE_SWAY, clock * 1000, a ELSE draw_clip CL_IDLE, clock * 1000, a
+	END IF
 END SUB
 
-; one of two legs that walk: gait counts steps, a foot that stands stays where it is
-SUB step_leg(gait, hx, hy, reach, lift, stands, facing)
+; the speed of the jump picks a held pose, with short clips for casts and trunk exits
+SUB aloft
 	SHARED hero
-	DIM p, q, fx, up, pitch, slant
-	p = gait / 2 - INT(gait / 2)
-	IF p < stands THEN
-		q = p / stands : fx = reach * (1 - 2 * q) : up = 0 : pitch = 0
-		IF q > 0.7 THEN pitch = (q - 0.7) * 1.6
+	DIM ms
+	ms = hero.since% * 1000 / 60
+	IF hero.air_cast% THEN
+		draw_clip hero.air_cast%, hero.air_cast_age% * 1000 / 60, 1
+	ELSEIF hero.climb_over% AND ms < clip_ms(CL_CLIMB_OVER) THEN
+		PUSH : TRANSLATE 39 * (1 - fold(ms / clip_ms(CL_CLIMB_OVER))), 0
+		draw_clip CL_CLIMB_OVER, ms, 1 : POP
+	ELSEIF hero.takeoff% AND hero.since% < AT_JUMP_RISE THEN
+		draw_frame F_JUMP_TAKEOFF, 1
+	ELSEIF hero.vy < -4 THEN
+		draw_frame F_JUMP_RISE, 1
+	ELSEIF hero.vy < 3 THEN
+		draw_frame F_JUMP_TOP, 1
 	ELSE
-		q = (p - stands) / (1 - stands) : fx = reach * (2 * fold(q) - 1) : up = lift * SIN(PI * q) : pitch = 0.5 - q * 0.9
-		IF lift = 0 THEN pitch = 0
+		draw_frame F_JUMP_FALL, 1
 	END IF
-	; as high as the ground is there
-	slant = (floor_below(hero.x + (fx + hx) * facing * TALL, hero.y - 20) - hero.y) / TALL
-	draw_leg hx, hy, hx + fx, limit(slant, -14, 14) - 11 - up, pitch
 END SUB
 
 SUB draw_hero(x, y)
-	SHARED hero, clock, ticks%, finale%
-	DIM v, s, at, g, bob, r, n%
-	v = ABS(hero.vx) : s = hero.since%
+	SHARED hero
+	DIM v, ms
+	v = ABS(hero.vx) : ms = hero.since% * 1000 / 60
 	PUSH
-	TRANSLATE x, y : SCALE TALL * hero.facing%, TALL
+	TRANSLATE x, y : SCALE SIZE * hero.facing%, SIZE
 	SELECT CASE hero.does%
 	CASE S_STAND
-		IF v < 0.35 AND finale% > 0 THEN
-			draw_clip C_JOY, 0, 0, 0
-		ELSEIF v < 0.35 THEN
-			SCALE 1, 1 + 0.008 * SIN(clock * 2.4)
-			at = ABS(clock * 1.2 - 2 * INT(clock * 0.6) - 1) * 4.2 : draw_clip C_IDLE, at, 0, -1
+		IF v < 0.35 THEN
+			standing
 		ELSEIF v < 4.6 THEN
-			; the body rises and falls twice with every two steps
-			g = hero.gait : bob = 1.7 * COS(g * 2 * PI) : r = stride_of(v) / TALL / 2
-			step_leg g + 1, 4, -47 + bob, r, 11, 0.5, hero.facing%
-			step_leg g, -3, -47 + bob, r, 11, 0.5, hero.facing%
-			TRANSLATE 0, bob : draw_clip C_WALK, clock * 5, -1, -1
+			draw_cycle CL_WALK, hero.gait / (WALK_CYCLE * SIZE)
 		ELSE
-			g = hero.gait : bob = 4.5 * COS(g * 2 * PI) - 3 : r = stride_of(v) / TALL * 0.35
-			step_leg g + 1, -2, -44 + bob, r, 24, 0.35, hero.facing%
-			step_leg g, -9, -44 + bob, r, 24, 0.35, hero.facing%
-			TRANSLATE 0, bob : ROTATE 0.03 * COS(g * 2 * PI) : draw_clip C_RUN, clock * 9, -1, -1
+			draw_cycle CL_RUN, hero.gait / (RUN_CYCLE * SIZE)
 		END IF
 	CASE S_AIR
-		n% = ticks% - hero.threw%
-		IF hero.threw% > 0 AND n% < 24 THEN
-			draw_clip C_FLOAT, n% / 3, 0, 2
-		ELSEIF hero.vy < -9 THEN
-			draw_clip C_RISE, 0, 0, 0
-		ELSE
-			draw_clip C_AIR, limit((hero.vy + 9) / 3, 0, 6), 0, 2
-		END IF
-	CASE S_FLIP
-		n% = s / 4 : IF n% > 7 THEN n% = 7
-		draw_clip C_FLIP, n%, 0, 0
-	CASE S_ROLL
-		n% = s / 4 : draw_clip C_ROLL, n%, 0, 0
-	CASE S_SLIDE
-		draw_clip C_SLIDE, s / 2.6, 0, 2
-	CASE S_CRAWL
-		draw_clip C_CRAWL, ABS(hero.gait * 16 - 24 * INT(hero.gait * 16 / 24) - 12), 0, 2
-	CASE S_CLIMB
-		draw_clip C_CLIMB, ABS(hero.gait * 10 - 32 * INT(hero.gait * 10 / 32) - 16), 0, 2
+		aloft
+	CASE S_TWIRL
+		IF ms < clip_ms(CL_AIR_TWIRL) AND hero.air_cast% = 0 THEN draw_clip CL_AIR_TWIRL, ms, 1 ELSE aloft
+	CASE S_DASH
+		draw_clip CL_DASH, ms, 1
 	CASE S_CAST
-		draw_clip C_CAST, s / 3.8, 0, 2
-	CASE S_LAND
-		draw_clip C_LAND, s / 2, 0, 2
+		IF hero.cast_up% THEN draw_clip CL_CAST_UP, ms, 1 ELSE draw_clip CL_CAST, ms, 1
+	CASE S_SUMMON
+		draw_clip CL_SUMMON, ms, 1
 	CASE S_JOY
-		draw_clip C_JOY, 0, 0, 0
+		draw_frame F_STANCE_JOYFUL, 1
+	CASE S_SLIDE
+		draw_clip CL_SLIDE, ms, 1
+	CASE S_CRAWL
+		draw_cycle CL_CRAWL, hero.gait / (CRAWL_CYCLE * SIZE)
+	CASE S_CLIMB
+		TRANSLATE 39, 0
+		IF hero.climb_move% THEN draw_cycle CL_CLIMB, hero.gait / (CLIMB_CYCLE * SIZE) ELSE draw_clip CL_CLIMB_HOLD, ms, 1
+	CASE S_LAND
+		IF hero.hit >= HARD_LANDING THEN draw_clip CL_LAND_HARD, ms, 1 ELSE draw_clip CL_LAND, ms, 1
 	END SELECT
 	POP
 END SUB
@@ -371,14 +468,56 @@ SUB glow(x, y, r, h%, power)
 	tint h%, power, 0.16 : FOR k% = 1 TO 6 : DISC x, y, r * k% / 6 : NEXT
 END SUB
 
-SUB small_things
-	SHARED camera, clock, paint%, light%, hero, hue%, ticks%
-	DIM i%, x, y, age%, k%, r
+; an effect of the atlas, ms after it began: at x, y facing f%; ox, oy where it starts, in pixels of the atlas
+SUB draw_effect(e%, ms, x, y, ox, oy, f%)
+	SHARED effects%
+	DIM i%, last%, n%
+	last% = fx_first%(e%) + fx_count%(e%) - 1
+	IF ms < 0 OR ms >= fstep_at(last%) + fstep_for(last%) THEN EXIT SUB
+	FOR i% = fx_first%(e%) TO last%
+		IF ms < fstep_at(i%) + fstep_for(i%) THEN EXIT FOR
+	NEXT
+	n% = fstep_frame%(i%)
+	PUSH : TRANSLATE x, y : SCALE SIZE * f%, SIZE
+	TRANSLATE ox + fstep_x(i%) + fx_mx(e%) * ms / 1000, oy + fstep_y(i%) + fx_my(e%) * ms / 1000
+	COLOR 1, 1, 1, fstep_alpha(i%)
+	DRAW effects%, -spark(n%).ax, -spark(n%).ay, spark(n%).w, spark(n%).h, spark(n%).x, spark(n%).y, spark(n%).w, spark(n%).h
+	POP
+END SUB
+
+; paint that flies is a bolt of petals, turned the way it flies
+SUB draw_bolt(g AS glob)
+	SHARED effects%
+	DIM x, y, n%
+	x = g.x - camera : y = g.y
+	BLEND ADD : glow x, y, 40, g.hue%, 1.4 : BLEND ALPHA
+	IF g.age% < 3 THEN
+		n% = E_BOLT_0
+	ELSEIF g.age% > FLY THEN
+		n% = E_BOLT_3
+	ELSEIF (g.age% \ 4) AND 1 THEN
+		n% = E_BOLT_2
+	ELSE
+		n% = E_BOLT_1
+	END IF
+	PUSH : TRANSLATE x, y
+	IF g.vx < 0 THEN SCALE -1, 1
+	ROTATE ATN(g.vy / most(ABS(g.vx), 0.01)) : SCALE SIZE : COLOR 1, 1, 1
+	DRAW effects%, -spark(n%).ax, -spark(n%).ay, spark(n%).w, spark(n%).h, spark(n%).x, spark(n%).y, spark(n%).w, spark(n%).h
+	POP
+END SUB
+
+SUB small_things(hx, hy)
+	SHARED camera, clock, paint%, light%, hero, hue%, ticks%, puffs_made%
+	DIM i%, x, y, age%, k%, r, ms
 	FOR i% = 0 TO ORBS
 		x = orb(i%).x - camera : y = orb(i%).y + SIN(clock * 2 + i%) * 6
 		IF x > -200 AND x < SCRW + 200 THEN
 			age% = ticks% - orb(i%).got%
-			IF orb(i%).got% = 0 THEN
+			IF shut(i%) THEN
+				; shut in a bud: only its light shows through
+				BLEND ADD : glow x + SIN(clock * 0.8 + orb(i%).x) * 6, orb(i%).y + 10, 34 + 4 * SIN(clock * 3), i%, 0.5 : BLEND ALPHA
+			ELSEIF orb(i%).got% = 0 THEN
 				BLEND ADD : glow x, y, 60 + 6 * SIN(clock * 3), i%, 0.55 : BLEND ALPHA
 				COLOR 1, 1, 1 : PUSH : TRANSLATE x, y : ROTATE SIN(clock + i%) * 0.5 : DRAW paint%, -29, -29, 58, 58, i% * 64, 512, 64, 64 : POP
 				BLEND ADD : COLOR 1, 1, 1, 0.5 : DRAW light%, x - 30, y - 34, 44, 44 : BLEND ALPHA
@@ -391,6 +530,11 @@ SUB small_things
 			END IF
 		END IF
 	NEXT
+	; a seed that has not woken glows a little, to be found
+	FOR i% = 0 TO SEEDS
+		x = sprout(i%).x - camera
+		IF sprout(i%).woke% = 0 AND x > -100 AND x < SCRW + 100 THEN BLEND ADD : glow x, ground(sprout(i%).x) - 14, 30 + 5 * SIN(clock * 2.6), hue_at(sprout(i%).x), 0.6 : BLEND ALPHA
+	NEXT
 	FOR i% = 0 TO MOTES
 		IF air(i%).age% < air(i%).life% THEN
 			tint air(i%).hue%, 1.05, 1 - air(i%).age% / air(i%).life%
@@ -398,15 +542,17 @@ SUB small_things
 		END IF
 	NEXT
 	FOR i% = 0 TO GLOBS
-		IF thrown(i%).live% THEN
-			x = thrown(i%).x - camera : y = thrown(i%).y
-			BLEND ADD : glow x, y, 46, thrown(i%).hue%, 1.6 : BLEND ALPHA
-			tint thrown(i%).hue%, 1.2, 1 : DISC x, y, 11 : DISC x - thrown(i%).vx * 0.9, y - thrown(i%).vy * 0.9, 7 : DISC x - thrown(i%).vx * 1.7, y - thrown(i%).vy * 1.7, 4
+		IF thrown(i%).live% THEN draw_bolt thrown(i%)
+	NEXT
+	; the effects of the atlas: some move with Forrest, the others stay where they began
+	FOR i% = 0 TO least(PUFFS, puffs_made% - 1)
+		ms = (ticks% - puff(i%).born%) * 1000 / 60
+		IF puff(i%).follow% THEN
+			draw_effect puff(i%).fx%, ms, hx, hy, puff(i%).x, puff(i%).y, hero.facing%
+		ELSE
+			draw_effect puff(i%).fx%, ms, puff(i%).x - camera, puff(i%).y, 0, 0, puff(i%).facing%
 		END IF
 	NEXT
-	IF hero.does% = S_CAST AND hero.since% < 22 THEN
-		BLEND ADD : glow hero.x - camera + 62 * hero.facing%, hero.y - 120, 14 + hero.since% * 2.4, hue%, 1.5 : BLEND ALPHA
-	END IF
 END SUB
 
 ; ---- the water: what is above it, upside down, in strips
@@ -446,7 +592,8 @@ SUB score
 	NEXT
 	IF finale% THEN
 		a = limit((ticks% - finale% - 40) / 60, 0, 1)
-		FONT 0, 42 : COLOR 0.12, 0.17, 0.24, a : s$ = "From branch to bloom, color becomes life." : TEXT (SCRW - TEXTWIDTH(s$)) / 2, 92, s$
+		; under the orbs and over Forrest's crown, on the blossom
+		FONT 0, 40 : COLOR 0.12, 0.17, 0.24, a : s$ = "From branch to bloom, color becomes life." : TEXT (SCRW - TEXTWIDTH(s$)) / 2, 66, s$
 	END IF
 END SUB
 
@@ -463,7 +610,7 @@ SUB draw_world(part)
 	COLOR 0.1, 0.12, 0.16, 0.10
 	below = floor_below(x, y - 2) : IF hero.does% <> S_CLIMB THEN PUSH : TRANSLATE x - camera, below + 2 : SCALE 1, 0.16 : FOR k% = 1 TO 4 : DISC 0, 0, k% * 14 * (1 - limit((below - y) / 400, 0, 0.7)) : NEXT : POP
 	draw_hero x - camera, y
-	CALL small_things
+	small_things x - camera, y
 	TARGET
 	COLOR 1, 1, 1 : DRAW scene%, 0, 0
 	CALL water_below
@@ -472,52 +619,70 @@ SUB draw_world(part)
 END SUB
 
 SUB title
-	SHARED portrait%, clock
+	SHARED clock
 	DIM i%
 	PUSH : TRANSLATE 340, 110
 	COLOR 0.95, 0.92, 0.84, 0.88 : RECT 0, 0, 820, 420, 26
 	COLOR 0.12, 0.17, 0.24, 0.5 : LINE 270, 130, 770, 130, 2
-	COLOR 1, 1, 1 : DRAW portrait%, 32, 32, 220, 356
+	PUSH : TRANSLATE 142, 392 : SCALE 1.3 : draw_frame F_GESTURE_PRESENT, 1 : POP
 	COLOR 0.12, 0.17, 0.24 : FONT 0, 64 : TEXT 270, 40, "Forest Sprite"
-	FONT 0, 22
-	TEXT 274, 152, "left, right" + CHR$(10) + "space, up" + CHR$(10) + "up, down" + CHR$(10) + "X" + CHR$(10) + "C"
-	TEXT 430, 152, "walk, with shift run" + CHR$(10) + "jump, and once more" + CHR$(10) + "climb a trunk, crawl, slide" + CHR$(10) + "throw paint" + CHR$(10) + "roll"
-	FONT 0, 20 : COLOR 0.12, 0.17, 0.24, 0.55 + 0.35 * SIN(clock * 3) : TEXT 274, 344, "press a key, or wait and watch"
-	FOR i% = 0 TO 6 : tint i%, 1, 1 : DISC 282 + i% * 26, 312, 8 : NEXT
+	FONT 0, 20
+	TEXT 274, 146, "left, right" + CHR$(10) + "space, up" + CHR$(10) + "up, down" + CHR$(10) + "X, with up" + CHR$(10) + "C" + CHR$(10) + "Z"
+	TEXT 410, 146, "walk, with shift run" + CHR$(10) + "jump, and twirl once more" + CHR$(10) + "climb a trunk, crawl, slide" + CHR$(10) + "throw paint, ahead or up" + CHR$(10) + "dash: through thorns, over gaps" + CHR$(10) + "summon colour: seeds grow"
+	FONT 0, 20 : COLOR 0.12, 0.17, 0.24, 0.55 + 0.35 * SIN(clock * 3) : TEXT 274, 372, "press a key, or wait and watch"
+	FOR i% = 0 TO 6 : tint i%, 1, 1 : DISC 282 + i% * 26, 346, 8 : NEXT
 	POP
 END SUB
 
-; every movement at ten moments: what the frames and the tweening are judged by
+; every movement at five moments
 SUB poses
 	SHARED hero, clock
 	DIM m%, k%, t, c, s$, x, y
 	DIM was AS sprite
 	was = hero
 	CLEAR 0.93, 0.91, 0.85 : hero.facing% = 1 : hero.x = 7500 : hero.y = ground(7500)
-	FOR m% = 0 TO 11
+	FOR m% = 0 TO 15
 		FOR k% = 0 TO 4
-			hero.does% = S_STAND : hero.vx = 0 : hero.vy = 0 : hero.since% = 0
-			t = k% / 5 + clock * 0.25 : t = t - INT(t) : c = clock : clock = t * 4
+			starts S_STAND : hero.vx = 0 : hero.vy = 0 : hero.wet% = 0 : hero.cast_up% = 0
+			t = k% / 5 + clock * 0.25 : t = t - INT(t) : c = clock : clock = t * 1.68
+			x = 116 + (m% MOD 2) * 640 + k% * 107 : y = 94 + (m% \ 2) * 86
 			SELECT CASE m%
 			CASE 0 : s$ = "stand"
-			CASE 1 : s$ = "walk" : hero.vx = 3 : hero.gait = t * 2
-			CASE 2 : s$ = "run" : hero.vx = 6.6 : hero.gait = t * 2
-			CASE 3 : s$ = "jump" : hero.does% = S_AIR : hero.vy = -12 + t * 24
-			CASE 4 : s$ = "once more" : hero.does% = S_FLIP : hero.since% = t * 34
-			CASE 5 : s$ = "roll" : hero.does% = S_ROLL : hero.since% = t * 34
-			CASE 6 : s$ = "slide" : hero.does% = S_SLIDE : hero.since% = t * 44
-			CASE 7 : s$ = "crawl" : hero.does% = S_CRAWL : hero.gait = t * 1.5
-			CASE 8 : s$ = "climb" : hero.does% = S_CLIMB : hero.gait = t * 3.2
-			CASE 9 : s$ = "throw" : hero.does% = S_CAST : hero.since% = t * 26
-			CASE 10 : s$ = "land" : hero.does% = S_LAND : hero.since% = t * 12
-			CASE 11 : s$ = "joy" : hero.does% = S_JOY
+			CASE 1 : s$ = "walk" : hero.vx = 3 : hero.gait = t * WALK_CYCLE * SIZE
+			CASE 2 : s$ = "run" : hero.vx = 6.6 : hero.gait = t * RUN_CYCLE * SIZE
+			CASE 3 : s$ = "jump" : hero.does% = S_AIR : hero.vy = -12 + t * 24 : hero.takeoff% = 1 : hero.since% = t * 22
+			CASE 4 : s$ = "twirl" : hero.does% = S_TWIRL : hero.since% = t * 24 : hero.vy = -11 + t * 22
+			CASE 5 : s$ = "dash" : hero.does% = S_DASH : hero.since% = t * TICKS_DASH
+			CASE 6 : s$ = "throw / up" : hero.does% = S_CAST : hero.since% = t * TICKS_CAST : hero.cast_up% = k% MOD 2
+			CASE 7 : s$ = "summon" : hero.does% = S_SUMMON : hero.since% = t * TICKS_SUMMON
+			CASE 8 : s$ = "land" : hero.does% = S_LAND : hero.since% = t * TICKS_LAND : hero.hit = 10 + 4 * (k% MOD 2)
+			CASE 9 : s$ = "joy" : hero.does% = S_JOY
+			CASE 10 : s$ = "slide" : hero.does% = S_SLIDE : hero.since% = t * TICKS_SLIDE
+			CASE 11 : s$ = "crawl" : hero.does% = S_CRAWL : hero.gait = t * CRAWL_CYCLE * SIZE
+			CASE 12 : s$ = "climb / hold" : hero.does% = S_CLIMB : hero.gait = t * CLIMB_CYCLE * SIZE : hero.climb_move% = k% < 4
+			CASE 13 : s$ = "feelings"
+			CASE 14 : s$ = "climb over" : hero.does% = S_AIR : hero.since% = t * TICKS_CLIMB_OVER : hero.climb_over% = 1
+			CASE 15 : s$ = "air throw" : hero.does% = S_AIR : hero.air_cast% = CL_AIR_CAST : hero.air_cast_age% = t * TICKS_AIR_CAST
+				IF k% MOD 2 THEN hero.air_cast% = CL_AIR_CAST_UP
 			END SELECT
-			x = 100 + (m% MOD 2) * 640 + k% * 112 : y = 116 + (m% \ 2) * 118
 			COLOR 0.12, 0.17, 0.24, 0.25 : LINE x - 40, y, x + 40, y
-			PUSH : TRANSLATE x, y : SCALE 0.58 : draw_hero 0, 0 : POP
+			PUSH : TRANSLATE x, y : SCALE 0.42
+			IF m% = 13 THEN
+				SCALE SIZE
+				SELECT CASE k%
+				CASE 0 : draw_frame F_EMOTION_CURIOUS, 1
+				CASE 1 : draw_frame F_EMOTION_WORRIED, 1
+				CASE 2 : draw_frame F_EMOTION_DETERMINED, 1
+				CASE 3 : draw_frame F_GESTURE_POINT, 1
+				CASE 4 : draw_frame F_STANCE_RELAXED, 1
+				END SELECT
+			ELSE
+				draw_hero 0, 0
+			END IF
+			POP
 			clock = c
 		NEXT
-		COLOR 0.12, 0.17, 0.24, 0.6 : FONT 0, 15 : TEXT x - 500 - 36, y - 108, s$
+		COLOR 0.12, 0.17, 0.24, 0.6 : FONT 0, 14 : TEXT 5 + (m% MOD 2) * 640, y - 80, s$
 	NEXT
 	hero = was
 END SUB

@@ -20,7 +20,8 @@ DO
 	IF KEY(32) OR KEY(38) OR KEY(87) THEN k% = k% OR K_JUMP
 	IF KEY(16) THEN k% = k% OR K_RUN
 	IF KEY(88) THEN k% = k% OR K_CAST
-	IF KEY(67) THEN k% = k% OR K_ROLL
+	IF KEY(67) THEN k% = k% OR K_DASH
+	IF KEY(90) THEN k% = k% OR K_SUMMON
 	IF k% THEN idle = now : IF mode% <> 1 THEN mode% = 1
 	IF mode% = 0 AND now - idle > 8 THEN mode% = 2
 	; the world goes on by ticks of 1/60 second, however fast the display is

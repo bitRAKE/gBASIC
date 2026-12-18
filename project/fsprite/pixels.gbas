@@ -4,7 +4,7 @@ OPTION EXPLICIT
 INCLUDE 'world.gbas'
 INCLUDE 'picture.gbas'
 
-CONST SHOTS = 16
+CONST SHOTS = 17
 DIM shot%, i%, stop_at%
 SCREEN SCRW, SCRH, "Forest Sprite, compared"
 CALL begin_world : CALL begin_picture : CALL begin_visit
@@ -19,7 +19,7 @@ FOR shot% = 0 TO SHOTS
 NEXT
 END
 shots_at:
-DATA 1, 60, 136, 190, 262, 330, 480, 660, 745, 830, 1000, 1250, 1443, 1800, 2160, 2345, 2520
+DATA 1, 105, 118, 240, 360, 540, 690, 880, 935, 1110, 1500, 1878, 1905, 2128, 2520, 2785, 2830, 3000
 
 SUB show(n%)
 	DIM y%, x%

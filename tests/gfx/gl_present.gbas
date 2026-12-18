@@ -1,0 +1,27 @@
+; OpenGL only: compare the canvas readback with what the window shows.
+; Run the same executable again with GBASIC_GL_SDR=1.
+OPTION EXPLICIT
+DIM encode%, buttons%
+SCREEN 320, 240, "gBASIC OpenGL presentation"
+ASM
+	namespace BASIC.native
+	mov	eax,[gl.encode]
+	mov	[gb.encode%],eax
+	end namespace
+END ASM
+PRINT GPU$
+IF encode% THEN PRINT "8-bit presentation" ELSE PRINT "FP16 presentation"
+PRINT "HEADROOM ", HEADROOM
+CLEAR 0, 0, 1
+COLOR 1, 0, 0 : RECT 0, 0, 160, 240
+PRINT "canvas left ", POINT(80, 120), " expected ", $FF0000
+PRINT "canvas right ", POINT(240, 120), " expected ", $0000FF
+PRINT "The window should have a red left half and a blue right half."
+PRINT "Click it to test mouse input. Close the window or press Escape to end."
+DO
+	FLIP
+	IF MOUSEB <> buttons% THEN
+		buttons% = MOUSEB
+		PRINT "mouse ", MOUSEX, ", ", MOUSEY, " buttons ", buttons%
+	END IF
+LOOP UNTIL CLOSED OR KEY(27)

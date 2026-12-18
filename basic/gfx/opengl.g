@@ -1,5 +1,5 @@
 ; opengl.g -- graphics back-end: OpenGL 4.6 core, direct state access, SPIR-V shaders; the
-;	window is FP16 where WGL_ARB_pixel_format_float offers that
+;	window is FP16 where WGL_ARB_pixel_format_float offers that; GBASIC_GL_SDR=1 uses 8 bits
 ;
 ;	fasm2 -i "include 'basic/x64.g'" -i "include 'basic/gfx/opengl.g'" -i "include 'basic/basic.g'" prog.gbas
 
@@ -13,12 +13,16 @@ namespace native
 macro gfx_api.libraries do
 	do OPENGL32, 'OPENGL32.DLL', wglCreateContext,wglMakeCurrent,wglDeleteContext,wglGetProcAddress,glViewport,glEnable,glDisable,glFinish,glGetString
 	do GDI32, 'GDI32.DLL', ChoosePixelFormat,SetPixelFormat,SwapBuffers
-	do GLUSER, 'USER32.DLL', DestroyWindow
+	do GLUSER, 'USER32.DLL', DestroyWindow,ReleaseDC
+end macro
+
+macro gfx_api.wgl_functions do
+	do wglCreateContextAttribsARB,wglChoosePixelFormatARB,wglSwapIntervalEXT
 end macro
 
 macro gfx_api.functions do
-	do wglCreateContextAttribsARB,wglChoosePixelFormatARB,wglSwapIntervalEXT,glGetNamedFramebufferAttachmentParameteriv,	\
-		glCreateFramebuffers,glNamedFramebufferTexture,glCreateTextures,glTextureStorage2D,	\
+	do glGetNamedFramebufferAttachmentParameteriv,	\
+		glCreateFramebuffers,glNamedFramebufferTexture,glCheckNamedFramebufferStatus,glCreateTextures,glTextureStorage2D,	\
 		glCreateBuffers,glNamedBufferStorage,glMapNamedBufferRange,glBindBufferRange,glBindBufferBase,glCreateShader,glShaderBinary,	\
 		glSpecializeShader,glGetShaderiv,glCreateProgram,glAttachShader,glLinkProgram,glGetProgramiv,glProgramUniform4fv,glUseProgram,	\
 		glCreateVertexArrays,glBindVertexArray,glBindFramebuffer,glDrawArraysInstanced,glBlendFuncSeparate,glBindTextureUnit,		\
@@ -33,6 +37,14 @@ macro gl function*, args&
 	end match
 end macro
 
+macro must_win32 text*			; Win32 BOOL or integer result in EAX
+	local	ok
+	test	eax,eax
+	jnz	ok
+	fail	text
+	ok:
+end macro
+
 macro gfx_api.code
 
 	gfx.api_init:
@@ -43,19 +55,38 @@ macro gfx_api.code
 		must_have 'OpenGL: cannot create a window'
 		mov	[gl.other],rax
 		api	GetDC, [gl.other]
-		mov	[gl.dc],rax
-		api	ChoosePixelFormat, [gl.dc], addr gl.pixels
+		must_have 'OpenGL: cannot get the temporary window DC'
+		mov	[gl.other_dc],rax
+		api	ChoosePixelFormat, [gl.other_dc], addr gl.pixels
+		must_win32 'OpenGL: no temporary pixel format'
 		mov	rdx,rax
-		api	SetPixelFormat, [gl.dc], rdx, addr gl.pixels
-		api	wglCreateContext, [gl.dc]
+		api	SetPixelFormat, [gl.other_dc], rdx, addr gl.pixels
+		must_win32 'OpenGL: cannot set the temporary pixel format'
+		api	wglCreateContext, [gl.other_dc]
 		must_have 'No OpenGL here'
 		mov	[gl.rc],rax
-		api	wglMakeCurrent, [gl.dc], [gl.rc]
-		; the functions are asked for twice: the first context may be another driver's
-		call	gfx.gl_load
+		api	wglMakeCurrent, [gl.other_dc], [gl.rc]
+		must_win32 'OpenGL: cannot activate the temporary context'
+		; only the functions for choosing a format and creating the real context are needed here
+		lea	rcx,[gl.name_wglCreateContextAttribsARB]
+		call	gfx.gl_proc
+		must_have 'OpenGL: cannot create a modern context'
+		mov	[gl.wglCreateContextAttribsARB],rax
+		lea	rcx,[gl.name_wglChoosePixelFormatARB]
+		call	gfx.gl_proc
+		mov	[gl.wglChoosePixelFormatARB],rax
 		; FP16, which the desktop takes for scRGB on any display (WGL_ARB_pixel_format_float)
 		api	GetDC, [gfx.hwnd]
+		must_have 'OpenGL: cannot get the window DC'
 		mov	[gl.dc],rax
+		api	GetEnvironmentVariableA, addr gl.env_sdr, addr gfx.text_buffer, 8
+		cmp	eax,1
+		jne	.try_float
+		cmp	byte [gfx.text_buffer],'1'
+		je	.plain
+	.try_float:
+		cmp	qword [gl.wglChoosePixelFormatARB],0
+		je	.plain
 		mov	dword [gl.count],0
 		gl	wglChoosePixelFormatARB, [gl.dc], addr gl.deep, 0, 1, addr gl.format, addr gl.count
 		test	eax,eax
@@ -67,18 +98,29 @@ macro gfx_api.code
 		test	eax,eax
 		jnz	.formatted
 	.plain: api	ChoosePixelFormat, [gl.dc], addr gl.pixels
+		must_win32 'OpenGL: no window pixel format'
 		mov	rdx,rax
 		api	SetPixelFormat, [gl.dc], rdx, addr gl.pixels
+		must_win32 'OpenGL: cannot set the window pixel format'
 	.formatted:
 		gl	wglCreateContextAttribsARB, [gl.dc], 0, addr gl.attributes
 		must_have 'OpenGL 4.6 is not available'
 		mov	rbx,rax
 		api	wglMakeCurrent, [gl.dc], rbx
+		must_win32 'OpenGL: cannot activate the window context'
 		api	wglDeleteContext, [gl.rc]
 		mov	[gl.rc],rbx
+		api	ReleaseDC, [gl.other], [gl.other_dc]
 		api	DestroyWindow, [gl.other]
+		; the real context can have a different pixel format or even a different driver
 		call	gfx.gl_load
+		if GFX.DEBUG
+			gl	glDebugMessageCallback, addr gfx.gl_message, 0
+			api	glEnable, 92E0h
+			api	glEnable, 8242h
+		end if
 		; what the window really has is what counts
+		mov	dword [gl.status],0
 		gl	glGetNamedFramebufferAttachmentParameteriv, 0, 402h, 8211h, addr gl.status
 		mov	byte [gfx.hdr],1
 		cmp	dword [gl.status],1406h 	; GL_FLOAT
@@ -86,12 +128,13 @@ macro gfx_api.code
 		mov	byte [gfx.hdr],0
 		mov	dword [gl.encode],512
 	@@:
+		lea	rcx,[gl.name_wglSwapIntervalEXT]
+		call	gfx.gl_proc
+		test	rax,rax
+		jz	@f
+		mov	[gl.wglSwapIntervalEXT],rax
 		gl	wglSwapIntervalEXT, 1
-		if GFX.DEBUG
-			gl	glDebugMessageCallback, addr gfx.gl_message, 0
-			api	glEnable, 92E0h
-			api	glEnable, 8242h
-		end if
+	@@:
 		lea	rdx,[gl.title]
 		call	gfx.append
 		api	glGetString, 1F01h
@@ -140,11 +183,22 @@ macro gfx_api.code
 		api	glDisable, 0BD0h
 		unframe
 
+	gfx.gl_proc:			; RCX = name -> RAX = function address or zero
+		frame
+		api	wglGetProcAddress, rcx
+		cmp	rax,3			; some WGL implementations return small integers on failure
+		jbe	.absent
+		cmp	rax,-1
+		jne	.done
+	.absent: xor	eax,eax
+	.done:	unframe
+
 	gfx.gl_load:
 		frame
 		macro load_functions names&
 			iterate name, names
-				api	wglGetProcAddress, addr gl.name_#name
+				lea	rcx,[gl.name_#name]
+				call	gfx.gl_proc
 				must_have 'OpenGL: missing function'
 				mov	[gl.name],rax
 			end iterate
@@ -178,6 +232,11 @@ macro gfx_api.code
 		lea	rdx,[gl.targets]
 		mov	[rdx+rbx*4],esi
 		gl	glNamedFramebufferTexture, rsi, 8CE0h, rdi, 0
+		gl	glCheckNamedFramebufferStatus, rsi, 8D40h
+		cmp	eax,8CD5h
+		je	@f
+		fail	'OpenGL: the image framebuffer is incomplete'
+	@@:
 		unframe
 
 	; the runs of this chunk
@@ -287,6 +346,7 @@ macro gfx_api.code
 		call	gfx.present_record
 		call	gfx.gl_draw
 		api	SwapBuffers, [gl.dc]
+		must_win32 'OpenGL: SwapBuffers failed'
 		jmp	.done
 	.hidden:
 		call	gfx.gl_draw
@@ -384,6 +444,7 @@ macro gfx_api.data
 	gl.deep:				; window, OpenGL, double buffer, hardware, float, 16 bits each
 		dd	2001h,1, 2010h,1, 2011h,1, 2003h,2027h, 2013h,21A0h, 2015h,16, 2017h,16, 2019h,16, 201Bh,16, 0,0
 	gl.static dw 'S','T','A','T','I','C',0
+	gl.env_sdr db 'GBASIC_GL_SDR',0
 	gl.title db 'OpenGL 4.6, ',0
 	gl.newline db 13,10
 	gl.main db 'main',0
@@ -398,6 +459,7 @@ macro gfx_api.data
 		end iterate
 	end macro
 	gfx_api.functions name_functions
+	gfx_api.wgl_functions name_functions
 	purge name_functions
 	align 8
 	macro slot_functions names&
@@ -406,9 +468,11 @@ macro gfx_api.data
 		end iterate
 	end macro
 	gfx_api.functions slot_functions
+	gfx_api.wgl_functions slot_functions
 	purge slot_functions
 	gl.dc: rq 1
 	gl.other: rq 1
+	gl.other_dc: rq 1
 	gl.rc: rq 1
 	gl.program: rq 1
 	gl.shader: rq 1
